@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#2878c8">
+<title>個別木材 一括登録・状態更新</title>
+<link rel="stylesheet" href="../shared/app-shell.css?v=20261203-1">
+<meta name="robots" content="noindex, nofollow">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#202833;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(1050px,calc(100% - 24px));margin:20px auto 90px}.panel{background:#fff;border:1px solid #e1e6ed;border-radius:14px;padding:18px;margin:14px 0}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.muted,.hint{color:#667085}.hint{font-size:.86rem;line-height:1.55}.field{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}.field label{font-size:.85rem;font-weight:650;color:#526174}.field select,.field input{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:white;font:inherit}button,a.button{border:0;border-radius:8px;padding:10px 14px;background:#2878c8;color:white;font:inherit;font-weight:650;cursor:pointer;text-decoration:none}button.secondary,a.secondary{background:#e9eef5;color:#334155}button.danger{background:#b93838}button:disabled{opacity:.55;cursor:not-allowed}#reader{width:100%;max-width:560px;margin:12px auto;min-height:40px}table{width:100%;border-collapse:collapse;table-layout:auto}th,td{padding:8px;border-bottom:1px solid #edf0f4;text-align:left;font-size:.9rem}th{background:#f7f9fc;color:#526174}.list-wrap{overflow:auto}.status{min-height:1.4em;color:#526174}.badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#e8f2ff;color:#185da8;font-size:.78rem;font-weight:700}.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}.scanned{overflow-wrap:anywhere}.count{font-weight:750;font-size:1.1rem}@media(max-width:650px){main{width:calc(100% - 12px);margin:8px auto 78px}.panel{padding:12px;margin:8px 0}.controls{grid-template-columns:1fr}th,td{padding:6px;font-size:.78rem}}
+</style>
+</head>
+<body class="app-shell-pending">
+<main>
+<section class="panel">
+<div class="row" style="justify-content:space-between"><div><h1 style="margin:0 0 6px">個別木材 一括登録・状態更新</h1><p class="muted" style="margin:0">QRを先にまとめて読み取り、最後に一度だけ保存します。</p></div><a class="button secondary" href="./index.html">木材一覧へ戻る</a></div>
+<p class="hint">個別木材のQRをカメラで読み取ると対象リストに追加されます。読み取り中はFirestoreの状態を変更しません。対象をすべて読み終えてから共通の新しい状態を選び、「まとめて保存」を押してください。読み取った全木材が同じ状態になります。</p>
+<div class="row"><button id="startScan">カメラを起動</button><button id="stopScan" class="secondary" disabled>読み取り停止</button><span class="badge" id="scanState">カメラ未起動</span></div>
+<div id="reader"></div>
+<div class="row"><div class="field" style="max-width:560px"><label for="manualCode">カメラが使えない場合：QR文字列 / 個別木材ID</label><input id="manualCode" placeholder="WOOD:個別木材ID"></div><button id="manualAdd" class="secondary">追加</button></div>
+<p id="status" class="status" role="status"></p>
+</section>
+<section class="panel">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">読み取り対象</h2><span class="count" id="scanCount">0件</span></div>
+<div class="list-wrap"><table><thead><tr><th>個別木材ID</th><th>まとめ行</th><th>現在状態</th><th>操作</th></tr></thead><tbody id="scannedRows"><tr><td colspan="4" class="muted">QRを読み取ってください。</td></tr></tbody></table></div>
+<div class="row" style="margin-top:10px"><button id="clearScanned" class="secondary">読み取りリストをクリア</button></div>
+</section>
+<section class="panel">
+<h2>一括変更する新しい状態</h2>
+<p class="hint">保存時、読み取った全個別木材を以下の同一状態へ変更します。</p>
+<div class="controls"><div class="field"><label for="targetProcess">新しい工程</label><select id="targetProcess"><option>未着手</option><option>罫書き</option><option>切断</option><option>やすり</option><option>組立</option><option>完了</option></select></div><div class="field"><label for="targetProgress">新しい進行</label><select id="targetProgress"><option value="">—</option><option>予約</option><option>中</option><option>終了</option></select></div></div>
+<div class="row" style="margin-top:16px"><button id="saveAll" disabled>読み取った木材をまとめて保存</button><span class="hint">保存操作までは既存データに変更を加えません。</span></div>
+</section>
+</main>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script type="module">
+import {doc,getDoc,updateDoc,writeBatch,collection,serverTimestamp,getDocs,query,where} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import {db,persistenceReady} from "../shared/firebase.js";
+import {requireUser} from "../shared/auth.js";
+import {mountAppShell} from "../shared/app-shell.js?v=20261203-1";
+const $=id=>document.getElementById(id),processes=["未着手","罫書き","切断","やすり","組立","完了"],progresses=["予約","中","終了"];
+let user=null,profile=null,scanner=null,scanning=false,online=navigator.onLine,scanned=new Map(),inflight=new Set(),groupCache=new Map();
+const status=(s,error=false)=>{$("status").textContent=s;$("status").style.color=error?"#b93838":"#526174"};
+const stateOf=x=>[x.process||"未着手",x.progress].filter(Boolean).join(" / ")||"未着手";
+const editorName=()=>String(profile?.name||user?.displayName||user?.email||"利用者").trim();
+function setProgressOptions(process,selected=""){const el=$("targetProgress");el.replaceChildren();if(process==="未着手"||process==="完了"){const o=document.createElement("option");o.value="";o.textContent="—";el.append(o);el.disabled=true;return}el.disabled=false;for(const p of progresses){const o=document.createElement("option");o.value=p;o.textContent=p;o.selected=p===(selected||"予約");el.append(o)}}
+$("targetProcess").addEventListener("change",()=>setProgressOptions($("targetProcess").value));
+function parseCode(raw){const value=String(raw||"").trim();if(!value)return "";if(value.startsWith("WOOD:"))return value.slice(5).trim();try{const u=new URL(value);const id=u.searchParams.get("item")||u.searchParams.get("woodId");if(id)return id}catch{}return value}
+async function addScanned(raw){const id=parseCode(raw);if(!id){status("QRコードの値を読み取れませんでした。",true);return}if(scanned.has(id)){status("この木材はすでにリストにあります。");return}if(inflight.has(id))return;inflight.add(id);try{await persistenceReady;const snap=await getDoc(doc(db,"woodItems",id));if(!snap.exists()){status("個別木材が見つかりません： "+id,true);return}const data=snap.data(),groupId=data.groupId||"";let groupName=groupId;if(groupId){if(!groupCache.has(groupId)){const gs=await getDoc(doc(db,"woodGroups",groupId));groupCache.set(groupId,gs.exists()?(gs.data().name||groupId):groupId)}groupName=groupCache.get(groupId)}scanned.set(id,{id,...data,groupName});renderScanned();status("追加しました："+id)}catch(e){console.error(e);status("読み取り対象を確認できませんでした。認証・通信を確認してください。",true)}finally{inflight.delete(id)}}
+function renderScanned(){const body=$("scannedRows");body.replaceChildren();$("scanCount").textContent=scanned.size+"件";$("saveAll").disabled=!online||scanned.size===0;if(!scanned.size){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.className="muted";td.textContent="QRを読み取ってください。";tr.append(td);body.append(tr);return}for(const item of scanned.values()){const tr=document.createElement("tr");for(const value of [item.id,item.groupName,stateOf(item)]){const td=document.createElement("td");td.textContent=value;td.className="scanned";tr.append(td)}const td=document.createElement("td"),remove=document.createElement("button");remove.className="danger";remove.textContent="除外";remove.addEventListener("click",()=>{scanned.delete(item.id);renderScanned()});td.append(remove);tr.append(td);body.append(tr)}}
+async function startScanner(){if(!online){status("オフラインではQR読み取り・保存できません。",true);return}if(typeof window.Html5Qrcode!=="function"){status("QR読み取りライブラリを読み込めません。手入力欄をご利用ください。",true);return}try{scanner=new window.Html5Qrcode("reader");await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:240,height:240}},decoded=>{addScanned(decoded)},()=>{});scanning=true;$("startScan").disabled=true;$("stopScan").disabled=false;$("scanState").textContent="読み取り中";status("QRを順に読み取ってください。")}catch(e){console.error(e);status("カメラを起動できません。ブラウザのカメラ許可を確認してください。",true)}}
+async function stopScanner(){if(scanner&&scanning){try{await scanner.stop();await scanner.clear()}catch(e){console.warn(e)}scanning=false}$("startScan").disabled=!online;$("stopScan").disabled=true;$("scanState").textContent="停止中"}
+$("startScan").addEventListener("click",startScanner);$("stopScan").addEventListener("click",stopScanner);
+$("manualAdd").addEventListener("click",()=>{const v=$("manualCode").value.trim();if(v)addScanned(v);$("manualCode").value=""});$("manualCode").addEventListener("keydown",e=>{if(e.key==="Enter"){$("manualAdd").click()}});
+$("clearScanned").addEventListener("click",()=>{scanned.clear();renderScanned();status("読み取りリストをクリアしました。")});
+function representative(list){if(!list.length)return "未着手";const rank=i=>{const p=processes.indexOf(i.process||"未着手"),q=progresses.indexOf(i.progress||"予約");return p<0?999:p*4+(q<0?0:q)};return stateOf(list.slice().sort((a,b)=>rank(a)-rank(b))[0])}
+async function refreshGroup(groupId){const snap=await getDocs(query(collection(db,"woodItems"),where("groupId","==",groupId))),list=snap.docs.map(d=>({id:d.id,...d.data()}));await updateDoc(doc(db,"woodGroups",groupId),{quantity:list.length,representativeState:representative(list),check:list.length>0&&list.every(x=>x.check===true),updatedAt:serverTimestamp()})}
+$("saveAll").addEventListener("click",async()=>{if(!online||!scanned.size)return;const process=$("targetProcess").value,progress=(process==="未着手"||process==="完了")?null:$("targetProgress").value||"予約",items=[...scanned.values()],name=editorName();$("saveAll").disabled=true;status("一括保存しています...");try{for(let offset=0;offset<items.length;offset+=200){const batch=writeBatch(db);for(const item of items.slice(offset,offset+200)){const oldState=stateOf(item),newState=[process,progress].filter(Boolean).join(" / "),entry={oldState,newState,updatedBy:user.uid,updatedByName:name,updatedAt:new Date().toISOString(),notes:item.notes||""};batch.update(doc(db,"woodItems",item.id),{process,progress,assignee:name,assigneeName:name,updatedBy:user.uid,updatedAt:serverTimestamp(),history:[...(item.history||[]),entry]});batch.set(doc(collection(db,"historyLogs")),{itemId:item.id,groupId:item.groupId||"",oldProcess:item.process||"未着手",newProcess:process,oldProgress:item.progress||null,newProgress:progress,oldState,newState,updatedBy:user.uid,updatedByName:name,updatedAt:serverTimestamp(),notes:"QR一括状態更新"})}await batch.commit()}const groupIds=[...new Set(items.map(x=>x.groupId).filter(Boolean))];for(const id of groupIds)await refreshGroup(id);await stopScanner();scanned.clear();renderScanned();status(items.length+"本を同一状態「"+[process,progress].filter(Boolean).join(" / ")+"」に更新しました。")}catch(e){console.error(e);status("保存に失敗しました。途中まで反映された可能性があるため、対象を再読み込みして状態を確認してください。",true)}finally{$("saveAll").disabled=!online||scanned.size===0}});
+function updateOnline(){online=navigator.onLine;$("startScan").disabled=!online||scanning;$("manualAdd").disabled=!online;$("saveAll").disabled=!online||scanned.size===0;if(!online)status("オフラインのため保存できません。")}
+window.addEventListener("online",updateOnline);window.addEventListener("offline",updateOnline);
+requireUser({loginUrl:"../index.html",onReady:async ctx=>{user=ctx.user;profile=ctx.profile;mountAppShell({active:"wood",profile,homeHref:"../home.html",logoutUrl:"../index.html",links:[{id:"home",label:"ホーム",href:"../home.html"},{id:"attendance",label:"出勤",href:"../employee_home.html"},{id:"learning",label:"学習",href:"../learning/index.html"},{id:"wood",label:"木材",href:"./index.html"}]});setProgressOptions("未着手");updateOnline();renderScanned()},onError:e=>status(e.message,true)});
+</script>
+</body></html>
