@@ -146,6 +146,38 @@ body:has(.app-shell) .table-wrap table td:nth-child(5){width:105px}
 }
 
 body:not(.is-admin) .admin-only-col{display:none!important}
+
+/* 木材一覧と共通の表デザイン。状態欄は省略せず、必要時は横スクロール */
+.table-wrap{overflow-x:auto!important;overflow-y:visible!important;border:1px solid #e1e6ed;border-radius:10px;background:#fff}
+.table-wrap table{width:100%;min-width:1180px;table-layout:fixed;border-collapse:collapse;background:#fff}
+.table-wrap table th,.table-wrap table td{box-sizing:border-box;padding:7px 8px!important;line-height:1.3!important;border-bottom:1px solid #edf0f4;text-align:left;vertical-align:middle}
+.table-wrap table thead th{background:#f4f7fb;color:#526174;font-weight:700;border-bottom:1px solid #dfe5ed}
+.table-wrap table tbody tr:hover{background:#f7faff}
+.table-wrap table th:nth-child(1),.table-wrap table td:nth-child(1){width:58px!important;text-align:center}
+.table-wrap table th:nth-child(2),.table-wrap table td:nth-child(2){width:112px!important}
+.table-wrap table th:nth-child(3),.table-wrap table td:nth-child(3){width:100px!important}
+.table-wrap table th:nth-child(4),.table-wrap table td:nth-child(4){width:130px!important}
+.table-wrap table th:nth-child(5),.table-wrap table td:nth-child(5){width:112px!important}
+.table-wrap table th:nth-child(6),.table-wrap table td:nth-child(6){width:66px!important;text-align:center}
+.table-wrap table th:nth-child(7),.table-wrap table td:nth-child(7){width:160px!important}
+.table-wrap table th:nth-child(8),.table-wrap table td:nth-child(8){width:130px!important}
+.table-wrap table th:nth-child(9),.table-wrap table td:nth-child(9){width:120px!important}
+.table-wrap table th:nth-child(10),.table-wrap table td:nth-child(10){width:54px!important;text-align:center}
+.table-wrap table th,.table-wrap table td{white-space:nowrap;overflow:visible;text-overflow:clip}
+.table-wrap table .state-cell{font-weight:650;white-space:nowrap;overflow:visible;text-overflow:clip}
+.table-wrap table .state-select-cell{padding:3px 5px!important}
+.table-wrap table select.cell-select{display:block;width:100%;min-width:0;max-width:none;height:34px;padding:4px 22px 4px 6px;border:1px solid transparent;border-radius:6px;background-color:transparent;color:#202833;font:inherit;cursor:pointer;box-shadow:none}
+.table-wrap table select.cell-select:hover{background:#f7f9fc;border-color:#dbe3ed}
+.table-wrap table select.cell-select:focus{outline:2px solid #9cc7f2;outline-offset:-1px;background:#fff;border-color:#7eb3e8}
+.table-wrap table select.cell-select:disabled{opacity:1;color:#667085;cursor:default}
+.table-wrap table .item-note{width:100%;max-width:none;min-width:0;padding:5px 7px!important;border:1px solid #e1e6ed;border-radius:6px;background:#fff}
+.table-wrap table .row-menu{position:relative;display:flex;justify-content:center;align-items:center;width:100%}
+.table-wrap table .row-menu-trigger{display:inline-flex;align-items:center;justify-content:center;width:30px;min-width:30px;height:30px;padding:0!important;border:0!important;border-radius:6px!important;background:#e8eef5!important;color:#26384b!important;font-size:18px!important;font-weight:700!important;line-height:1}
+.table-wrap .row-menu-panel{position:absolute;right:0;top:calc(100% + 4px);z-index:60;display:grid;gap:4px;min-width:130px;padding:6px;background:#fff;border:1px solid #d7dee8;border-radius:9px;box-shadow:0 8px 22px #172b4d24}
+.table-wrap .row-menu-panel[hidden]{display:none}
+.table-wrap .row-menu-panel button{width:100%;padding:8px 10px;text-align:left;background:transparent;color:#334155}
+.table-wrap .row-menu-panel button:hover{background:#f1f5f9}
+.table-wrap .row-menu-panel button.danger{color:#b93838}
 </style><meta name="robots" content="noindex, nofollow">
 </head><body class="app-shell-pending"><main>
 <div class="topline"><div><h1 id="groupTitle">木材詳細</h1><p id="groupSubtitle" class="muted"></p></div><div class="toolbar"><div id="adminActions" hidden><button id="addItem">＋ 個別木材を追加</button></div></div></div>
@@ -153,7 +185,7 @@ body:not(.is-admin) .admin-only-col{display:none!important}
 <section class="panel"><div class="topline"><h2>個別木材</h2><span id="itemCount" class="muted"></span></div>
 <div class="bulk"><label><input type="checkbox" id="selectAll"> 表示中をすべて選択</label><label for="bulkProcess">工程一括指定</label><select id="bulkProcess"><option value="">各行の新工程を使用</option><option>未着手</option><option>罫書き</option><option>切断</option><option>やすり</option><option>組立</option><option>完了</option></select><label for="bulkProgress">進行一括指定</label><select id="bulkProgress"><option value="">各行の新進行を使用</option><option>予約</option><option>中</option><option>終了</option></select><label for="bulkNotes">備考一括指定</label><input id="bulkNotes" placeholder="空欄なら各行の備考を使用"><button id="bulkSave">選択した行を保存</button></div>
 <p class="hint">チェックを付けた個別行だけを一括更新します。工程と進行は標準順以外の変更も可能で、変更履歴に記録されます。</p>
-<div class="table-wrap"><table><thead><tr><th>選択</th><th>現状態：工程</th><th>現状態：進行</th><th>新状態：工程</th><th>新状態：進行</th><th>確認</th><th>備考</th><th>担当者（保存者）</th><th>更新日時</th><th class="admin-only-col">QR</th><th class="admin-only-col">操作</th></tr></thead><tbody id="itemRows"><tr><td colspan="11" class="empty">読み込み中...</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>選択</th><th>現状態：工程</th><th>現状態：進行</th><th>新状態：工程</th><th>新状態：進行</th><th>確認</th><th>備考</th><th>担当者（保存者）</th><th>更新日時</th><th class="admin-only-col">管理</th></tr></thead><tbody id="itemRows"><tr><td colspan="11" class="empty">読み込み中...</td></tr></tbody></table></div>
 </section>
 <section class="panel"><h2>変更履歴</h2><div id="historyList" class="history"><p class="empty">読み込み中...</p></div></section>
 <p id="status" class="status" role="status"></p><div id="qrModal" class="modal" role="dialog" aria-modal="true"><div class="dialog"><h2 id="qrTitle">個別木材QR</h2><p class="hint">このQRは個別木材を識別する固有コードです。</p><div id="qrCanvas" style="display:flex;justify-content:center;padding:16px"></div><p id="qrValue" class="hint" style="text-align:center;overflow-wrap:anywhere"></p><div class="dialog-actions"><button type="button" id="closeQr" class="secondary">閉じる</button></div></div></div>
@@ -178,19 +210,33 @@ function makeRow(item){
  const tr=document.createElement("tr");
  const selectCell=document.createElement("td"),selectBox=document.createElement("input");selectBox.type="checkbox";selectBox.className="item-select";selectBox.dataset.id=item.id;selectCell.append(selectBox);tr.append(selectCell);
  const current=normalizedState(item),next=nextState(item);
- const currentProcess=document.createElement("td");currentProcess.textContent=current.process;currentProcess.title="保存済みの現在工程";tr.append(currentProcess);
- const currentProgress=document.createElement("td");currentProgress.textContent=current.progress||"—";currentProgress.title="保存済みの現在進行";tr.append(currentProgress);
- const newProcessCell=document.createElement("td"),newProcess=document.createElement("select");populateSelect(newProcess,next.process);newProcess.className="new-process";newProcess.disabled=!online;newProcessCell.append(newProcess);tr.append(newProcessCell);
- const newProgressCell=document.createElement("td"),newProgress=document.createElement("select");progressSelect(newProgress,next.process,next.progress);newProgress.className="new-progress";newProgress.disabled=!online;newProgressCell.append(newProgress);tr.append(newProgressCell);
+ const currentProcess=document.createElement("td");currentProcess.className="state-cell";currentProcess.textContent=current.process;currentProcess.title="保存済みの現在工程";tr.append(currentProcess);
+ const currentProgress=document.createElement("td");currentProgress.className="state-cell";currentProgress.textContent=current.progress||"—";currentProgress.title="保存済みの現在進行";tr.append(currentProgress);
+ const newProcessCell=document.createElement("td");newProcessCell.className="state-select-cell";const newProcess=document.createElement("select");populateSelect(newProcess,next.process);newProcess.className="new-process cell-select";newProcess.disabled=!online;newProcessCell.append(newProcess);tr.append(newProcessCell);
+ const newProgressCell=document.createElement("td");newProgressCell.className="state-select-cell";const newProgress=document.createElement("select");progressSelect(newProgress,next.process,next.progress);newProgress.className="new-progress cell-select";newProgress.disabled=!online;newProgressCell.append(newProgress);tr.append(newProgressCell);
  newProcess.addEventListener("change",()=>progressSelect(newProgress,newProcess.value,newProcess.value===next.process?next.progress:progressFor(newProcess.value)));
  const checkCell=document.createElement("td"),checkState=document.createElement("input");checkState.type="checkbox";checkState.className="item-check-state";checkState.checked=item.check===true;checkState.disabled=!online;checkState.setAttribute("aria-label","確認済み");checkCell.append(checkState);tr.append(checkCell);
  const notesCell=document.createElement("td"),notes=document.createElement("input");notes.className="item-note";notes.disabled=!online;notes.value=item.notes||"";notes.placeholder="備考";notesCell.append(notes);tr.append(notesCell);
  const assigneeCell=document.createElement("td");assigneeCell.textContent=assigneeName(item)||"—";assigneeCell.title="保存時に操作したユーザー名で上書き";tr.append(assigneeCell);
  const updatedCell=document.createElement("td");updatedCell.className="relative-updated";updatedCell.dataset.updatedAt=String(timeMs(item.updatedAt));updatedCell.textContent=relativeTime(item.updatedAt);tr.append(updatedCell);
- const qrCell=document.createElement("td");qrCell.className="admin-only-col";if(isAdmin){const qrButton=document.createElement("button");qrButton.type="button";qrButton.className="secondary";qrButton.textContent="表示";qrButton.addEventListener("click",()=>showQr(item));qrCell.append(qrButton)}tr.append(qrCell);
- const op=document.createElement("td");op.className="admin-only-col";if(isAdmin){const del=document.createElement("button");del.className="danger";del.textContent="削除";del.disabled=!online;del.addEventListener("click",()=>removeItem(item));op.append(del)}tr.append(op);
+ const adminCell=document.createElement("td");adminCell.className="admin-only-col";
+ if(isAdmin){
+  const wrap=document.createElement("div"),trigger=document.createElement("button"),menu=document.createElement("div");
+  wrap.className="row-menu";trigger.type="button";trigger.className="row-menu-trigger";trigger.textContent="⋮";trigger.setAttribute("aria-label","個別木材の管理メニュー");trigger.setAttribute("aria-expanded","false");
+  menu.className="row-menu-panel";menu.hidden=true;
+  const qr=document.createElement("button");qr.type="button";qr.textContent="QRを表示";qr.addEventListener("click",()=>{closeRowMenus();showQr(item)});
+  const del=document.createElement("button");del.type="button";del.className="danger";del.textContent="削除";del.disabled=!online;del.addEventListener("click",()=>{closeRowMenus();removeItem(item)});
+  menu.append(qr,del);menu._rowMenuHome=wrap;
+  trigger.addEventListener("click",event=>{event.stopPropagation();const wasOpen=!menu.hidden;closeRowMenus();if(wasOpen)return;menu.hidden=false;document.body.append(menu);menu.style.position="fixed";menu.style.right="auto";menu.style.width="max-content";menu.style.maxWidth="calc(100vw - 16px)";menu.style.zIndex="2000";const rect=trigger.getBoundingClientRect(),menuRect=menu.getBoundingClientRect(),width=menuRect.width||140,height=menuRect.height||80;menu.style.left=Math.max(8,Math.min(rect.right-width,window.innerWidth-width-8))+"px";menu.style.top=rect.bottom+height+8<=window.innerHeight?rect.bottom+4+"px":Math.max(8,rect.top-height-4)+"px";trigger.setAttribute("aria-expanded","true")});
+  wrap.append(trigger,menu);adminCell.append(wrap);
+ }
+ tr.append(adminCell);
  return tr;
 }
+function closeRowMenus(){document.querySelectorAll(".row-menu-panel").forEach(menu=>{menu.hidden=true;menu.style.position="";menu.style.top="";menu.style.left="";menu.style.right="";menu.style.width="";menu.style.maxWidth="";menu.style.zIndex="";if(menu._rowMenuHome&&menu.parentNode===document.body)menu._rowMenuHome.append(menu)});document.querySelectorAll(".row-menu-trigger").forEach(button=>button.setAttribute("aria-expanded","false"))}
+document.addEventListener("click",closeRowMenus);
+window.addEventListener("resize",closeRowMenus);
+window.addEventListener("scroll",closeRowMenus,true);
 function showQr(item){const payload="WOOD:"+item.id;$("qrTitle").textContent=(group.name||"木材")+" / 個別木材QR";$("qrValue").textContent=payload;$("qrCanvas").replaceChildren();$("qrModal").classList.add("open");if(typeof window.QRCode==="function")new window.QRCode($("qrCanvas"),{text:payload,width:220,height:220,correctLevel:window.QRCode.CorrectLevel.M});else $("qrCanvas").textContent="QRライブラリを読み込めませんでした";}
 $("closeQr").addEventListener("click",()=>$("qrModal").classList.remove("open"));
 async function readDocs(ref){try{return await getDocs(ref)}catch(error){if(!navigator.onLine)return await getDocsFromCache(ref);throw error}}
@@ -211,7 +257,7 @@ setInterval(refreshRelativeTimes,60000);
 function render(){
  document.body.classList.toggle("is-admin",isAdmin);
  $("groupTitle").textContent=group.name||"木材詳細";$("groupSubtitle").textContent="グループID："+group.id;$("material").textContent=group.material||"—";$("length").textContent=group.length??"—";$("quantity").textContent=items.length;$("representative").textContent=group.representativeState||representative(items);$("groupNotes").textContent=group.notes||"";$("itemCount").textContent=items.length+" 本";
- $("adminActions").hidden=!isAdmin;const body=$("itemRows");body.replaceChildren();if(!items.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=12;td.className="empty";td.textContent="個別木材がありません。";tr.append(td);body.append(tr)}else items.forEach(i=>body.append(makeRow(i)));
+ $("adminActions").hidden=!isAdmin;const body=$("itemRows");body.replaceChildren();if(!items.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=10;td.className="empty";td.textContent="個別木材がありません。";tr.append(td);body.append(tr)}else items.forEach(i=>body.append(makeRow(i)));
  $("selectAll").checked=false;renderLogs();
 }
 function renderLogs(){const box=$("historyList");box.replaceChildren();if(!logs.length){const p=document.createElement("p");p.className="empty";p.textContent="履歴はまだありません。";box.append(p);return}for(const log of logs){const e=document.createElement("div");e.className="history-entry";const title=document.createElement("strong");title.textContent=(log.itemName||"個別木材")+"： "+(log.oldState||"—")+" → "+(log.newState||"—");const detail=document.createElement("div");detail.className="muted";detail.textContent=[log.updatedByName||log.updatedBy||"",dateValue(log.updatedAt),log.notes||""].filter(Boolean).join(" / ");e.append(title,detail);box.append(e)}}
