@@ -23,8 +23,8 @@
  body.app-shell-ready .table-wrap table th:nth-child(7),body.app-shell-ready .table-wrap table td:nth-child(7){width:9%!important}
  body.app-shell-ready .table-wrap table th:nth-child(8),body.app-shell-ready .table-wrap table td:nth-child(8){width:15%!important}
  body.app-shell-ready .table-wrap table th:nth-child(9),body.app-shell-ready .table-wrap table td:nth-child(9){width:6%!important}
- body.app-shell-ready .row-menu-trigger{width:auto!important;min-width:0!important;height:auto!important;font-size:inherit!important}
- body.app-shell-ready .column-filter-menu{max-width:calc(100vw - 16px)!important;left:unset!important;right:unset!important}
+ body.app-shell-ready .row-menu-trigger{width:auto!important;min-width:0!important;height:auto!important;font-size:20px!important;font-weight:900!important;color:#c2410c!important}
+ body.app-shell-ready .column-filter-menu{max-width:calc(100vw - 16px)!important}
 }
 </style>
 <meta name="robots" content="noindex, nofollow">
@@ -183,7 +183,7 @@ function toggleColumnFilter(header){
  target._filterMenuHome=target.parentElement;
  target.hidden=false;
  document.body.append(target);
- target.style.position="fixed";target.style.right="unset";target.style.zIndex="3000";
+ target.style.position="fixed";target.style.right="auto";target.style.zIndex="3000";
  target.style.width=target.classList.contains("wide")?"min(300px,calc(100vw - 16px))":"min(260px,calc(100vw - 16px))";
  target.style.maxWidth="calc(100vw - 16px)";target.style.boxSizing="border-box";
  const rect=header.getBoundingClientRect();
@@ -192,7 +192,7 @@ function toggleColumnFilter(header){
  const left=Math.max(8,Math.min(rect.left,window.innerWidth-width-8));
  const height=menuRect.height||180;
  const top=rect.bottom+height+8<=window.innerHeight?rect.bottom+4:Math.max(8,Math.min(rect.top,window.innerHeight-height-8));
- target.style.left=left+"px";target.style.top=top+"px";
+ target.style.setProperty("left",left+"px","important");target.style.setProperty("right","auto","important");target.style.top=top+"px";
 }
 document.querySelectorAll(".filter-th[data-filter]").forEach(header=>{
  header.addEventListener("click",event=>{
