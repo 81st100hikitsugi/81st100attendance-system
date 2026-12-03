@@ -1,4 +1,4 @@
-const CACHE_NAME = "attendance-system-v59";
+const CACHE_NAME = "attendance-system-v60";
 const FIREBASE_SDK_ASSETS = [
   "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
   "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
@@ -22,6 +22,7 @@ const CORE_ASSETS = [
   "./admin_work_plans.html",
   "./wood/index.html",
   "./wood/detail.html",
+  "./wood/bulk-update.html",
   "./learning/index.html",
   "./learning/subjects/subject.html",
   "./learning/admin/dictionary.html",
@@ -123,23 +124,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // HTMLページの切り替えは、クエリ文字列が異なっても同じHTMLを再利用する。
-  // 教科ページは ?subject=... で内容を切り替えるため、検索文字列を無視してキャッシュを探す。
+  // HTMLはオンライン時にネットワークを優先し、更新版をキャッシュへ保存する。
+  // オフライン時のみ保存済みHTMLを返す。クエリ付きの教科ページにも対応する。
   if (request.mode === "navigate" && url.origin === self.location.origin) {
     event.respondWith((async () => {
-      const cached = await caches.match(request, { ignoreSearch: true });
-      if (cached) {
-        // GitHub PagesのHTMLはデプロイ時にキャッシュ世代を更新するため、保存済みHTMLをすぐ返す。
-        return cached;
-      }
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, { cache: "no-store" });
         if (response && response.ok) {
           const copy = response.clone();
           await caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }
         return response;
       } catch (error) {
+        const cached = await caches.match(request, { ignoreSearch: true });
+        if (cached) return cached;
         return new Response("オフラインです。このページはまだキャッシュされていません。", {
           status: 503,
           headers: { "Content-Type": "text/plain; charset=utf-8" }
