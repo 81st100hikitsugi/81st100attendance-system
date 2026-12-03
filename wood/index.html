@@ -235,7 +235,8 @@ $("groupForm").addEventListener("submit",async e=>{
 });
 function updateConnectionState(){online=navigator.onLine;$("addGroup").disabled=!online;$("saveGroup").disabled=!online;document.querySelectorAll(".group-edit,.group-delete").forEach(b=>b.disabled=!online);if(!online)status("オフライン中のため閲覧のみ利用できます。");else if($("status").textContent==="オフライン中のため閲覧のみ利用できます。")status("オンラインに復帰しました。")}
 window.addEventListener("online",updateConnectionState);window.addEventListener("offline",updateConnectionState);
-function boot(ctx,admin){currentUser=ctx.user;profile=ctx.profile;isAdmin=admin;mountAppShell({active:"wood",profile,homeHref:"../home.html",logoutUrl:"../index.html",links:[{id:"home",label:"ホーム",href:"../home.html"},{id:"attendance",label:"出勤",href:"../employee_home.html"},{id:"learning",label:"学習",href:"../learning/index.html"},{id:"wood",label:"木材",href:"./index.html"}]});$("adminTools").hidden=!isAdmin;updateConnectionState();load().catch(e=>{console.error(e);status("木材データを読み込めませんでした。",true)})}
+function boot(ctx,admin){currentUser=ctx.user;profile=ctx.profile;isAdmin=admin;$("adminTools").hidden=!isAdmin;updateConnectionState();load().catch(e=>{console.error(e);status("木材データを読み込めませんでした。",true)})}
+mountAppShell({active:"wood",homeHref:"../home.html",logoutUrl:"../index.html",links:[{id:"home",label:"ホーム",href:"../home.html"},{id:"attendance",label:"出勤",href:"../employee_home.html"},{id:"learning",label:"学習",href:"../learning/index.html"},{id:"wood",label:"木材",href:"./index.html"}]});
 requireUser({loginUrl:"../index.html",onReady:ctx=>{if(ctx.profile.isAdmin===true){boot(ctx,true)}else{boot(ctx,false)}},onError:e=>status(e.message,true)});
 </script>
 </body></html>
