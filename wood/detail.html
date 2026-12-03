@@ -164,7 +164,9 @@ const $=id=>document.getElementById(id),params=new URLSearchParams(location.sear
 let user=null,profile=null,isAdmin=false,group=null,items=[],logs=[],online=navigator.onLine;
 const status=(s,error=false)=>{$("status").textContent=s;$("status").style.color=error?"#b93838":"#526174"};
 const dateValue=v=>{if(!v)return "—";const d=typeof v.toDate==="function"?v.toDate():new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("ja-JP")};
-const progressFor=p=>p==="未着手"||p==="完了"?null:"予約";\nconst normalizedState=i=>({process:i.process||"未着手",progress:(i.process==="未着手"||i.process==="完了")?null:(i.progress||"予約")});\nfunction nextState(item){const s=normalizedState(item),idx=stages.findIndex(x=>x.process===s.process&&x.progress===s.progress);return stages[Math.min(stages.length-1,Math.max(0,idx)+1)];}
+const progressFor=p=>p==="未着手"||p==="完了"?null:"予約";
+const normalizedState=i=>({process:i.process||"未着手",progress:(i.process==="未着手"||i.process==="完了")?null:(i.progress||"予約")});
+function nextState(item){const s=normalizedState(item),idx=stages.findIndex(x=>x.process===s.process&&x.progress===s.progress);return stages[Math.min(stages.length-1,Math.max(0,idx)+1)];}
 const stateName=i=>[i.process,i.progress].filter(Boolean).join(" / ")||"未着手";
 const assigneeName=i=>i.assigneeName||i.assignee||i.assignedToName||i.assignedTo||"";
 function representative(list){if(!list.length)return "未着手";const rank=i=>{const p=processes.indexOf(i.process||"未着手");const q=progresses.indexOf(i.progress||"予約");return p<0?999:p*4+(q<0?0:q)};return stateName(list.slice().sort((a,b)=>rank(a)-rank(b))[0])}
