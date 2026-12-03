@@ -209,7 +209,7 @@ document.querySelectorAll(".filter-th[data-filter]").forEach(header=>{
 document.querySelectorAll("[data-apply-header]").forEach(button=>button.addEventListener("click",applyHeaderFilters));
 document.querySelectorAll("[data-clear-header]").forEach(button=>button.addEventListener("click",clearHeaderFilter));
 $("headerLengthMode").addEventListener("change",toggleHeaderLengthMode);
-document.addEventListener("click",event=>{if(!event.target.closest(".filter-th")&&!event.target.closest(".row-menu")&&!event.target.closest(".row-menu-panel"))closeHeaderMenus()});window.addEventListener("scroll",closeHeaderMenus,{passive:true});window.addEventListener("resize",closeHeaderMenus);
+document.addEventListener("click",event=>{if(!event.target.closest(".filter-th")&&!event.target.closest(".column-filter-menu")&&!event.target.closest(".row-menu")&&!event.target.closest(".row-menu-panel"))closeHeaderMenus()});window.addEventListener("scroll",closeHeaderMenus,{passive:true});window.addEventListener("resize",closeHeaderMenus);
 $("lengthMode").addEventListener("change",toggleLengthMode);
 document.querySelectorAll("[data-all]").forEach(b=>b.addEventListener("click",()=>{for(const o of $(b.dataset.all).options)o.selected=true}));
 document.querySelectorAll("[data-none]").forEach(b=>b.addEventListener("click",()=>{for(const o of $(b.dataset.none).options)o.selected=false}));$("addGroup").addEventListener("click",()=>openModal());$("cancelGroup").addEventListener("click",closeModal);
