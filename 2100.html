@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>81st100引継ぎ</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="googlebot" content="noindex, nofollow">
+    <link rel="stylesheet" href="style.css?v=100">
+    <link rel="icon" href="rogo-r.png">
+</head>
+<body>
+
+    <header>
+
+        <!-- 左上：HPボタン -->
+<div class="header-left" id="headerLeft">
+    <a href="index.html">81st100引継ぎ</a>
+</div>
+
+<!-- 右上：ナビボタン -->
+<div class="header-right" id="headerRight">
+    <a id="menuBtn"><span id="menuIcon">≡</span></a>
+</div>
+
+
+<!-- ナビメニュー（右上から開く） -->
+<div class="nav-menu" id="navMenu">
+    <a href="news.html">ニュース</a>
+    <a href="gijiroku.html">議事録</a>
+    <a href="1100.html">1100 11番坑道</a>
+    <a href="2100.html">2100 unknown</a>
+    <a href="3100.html">3100 unknown</a>
+     <a href="summer.html">夏季休業の動き</a>
+</div>
+
+<!-- 画面全体を覆う背景 -->
+<div class="menu-overlay" id="menuOverlay"></div>
+
+
+</header>
+
+    <main>
+        <section class="hero">
+            <h2>2100 unknown</h2>
+            <p>更新しました</p>
+        </section>
+
+        <div class="card-container">
+
+    <a href="#engineer" class="card">
+        <img src="rail.png" alt="画像1">
+        <p>設計班</p>
+    </a>
+
+</div>
+
+<section class="sec-bg" id="engineer">
+    <h2 class="heading-bg">設計班</h2>
+    <p>このたび新設された設計班です。元設チを含めた8人で構成されています。
+        <br>資料系はLINE及び下記フォルダに管理してます。中身は同じです。
+    </p>
+
+    <section class="sec-leftline">
+    <h2 class="heading-leftline">ドキュメント</h2>
+    <iframe
+        src="2100/explorer.html"
+        title="簡易エクスプローラー"
+        loading="lazy"
+        style="width: 100%; height: 600px; border: 0;"
+    ></iframe>
+    </section>
+
+    
+</section>
+
+
+    </main>
+
+    <footer>
+        <p>© 2026 81st100引継ぎ</p>
+    </footer>
+
+<a href="#top" class="pageup-btn">↑</a>
+<script>
+// 前回のスクロール位置を記録する変数
+let lastScroll = 0;
+
+// スクロールしたときに動く処理
+window.addEventListener("scroll", function() {
+    let currentScroll = window.pageYOffset;
+
+    if (currentScroll > lastScroll) {
+        // 下スクロール → ヘッダーを隠す
+        document.getElementById("headerLeft").classList.add("hide");
+        document.getElementById("headerRight").classList.add("hide");
+    } else {
+        // 上スクロール → ヘッダーを表示
+        document.getElementById("headerLeft").classList.remove("hide");
+        document.getElementById("headerRight").classList.remove("hide");
+    }
+
+    lastScroll = currentScroll;
+});
+
+// ▼ フルスクリーンメニューの処理
+document.getElementById("menuBtn").addEventListener("click", function() {
+    const menu = document.getElementById("navMenu");
+    const overlay = document.getElementById("menuOverlay");
+    const icon = document.getElementById("menuIcon");  // ← ここが重要！
+
+    const isOpen = menu.style.display === "block";
+
+    if (isOpen) {
+        // 閉じる
+        menu.style.display = "none";
+        overlay.style.display = "none";
+        icon.textContent = "≡";   // ← メニューアイコンを戻す
+    } else {
+        // 開く
+        menu.style.display = "block";
+        overlay.style.display = "block";
+        icon.textContent = "×";   // ← メニューアイコンを変える
+    }
+});
+
+// ▼ 背景を押したら閉じる
+document.getElementById("menuOverlay").addEventListener("click", function() {
+    document.getElementById("navMenu").style.display = "none";
+    document.getElementById("menuOverlay").style.display = "none";
+    document.getElementById("menuIcon").textContent = "≡";
+});
+
+</script>
+</body>
+</html>

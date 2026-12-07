@@ -1,0 +1,37 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function validItem() {
+      return request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 200
+        && request.resource.data.type in ['folder', 'file']
+        && (request.resource.data.parentId == null
+          || request.resource.data.parentId is string)
+        && request.resource.data.createdAt is timestamp
+        && (
+          request.resource.data.type == 'folder'
+          || (
+            request.resource.data.size is int
+            && request.resource.data.size <= 20971520
+            && request.resource.data.storagePath is string
+          )
+        );
+    }
+
+    match /explorerItems/{itemId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && validItem();
+      allow delete: if signedIn();
+    }
+
+    match /explorerMeta/{documentId} {
+      allow read, write: if signedIn();
+    }
+  }
+}

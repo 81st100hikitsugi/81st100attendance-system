@@ -1,0 +1,660 @@
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>簡易エクスプローラー</title>
+  <style>
+    :root {
+      --header: #f7f9fc;
+      --sidebar: #eef3f8;
+      --line: #dfe5ec;
+      --text: #1f2933;
+      --muted: #6b7785;
+      --accent: #1769aa;
+      --accent-soft: #dcecff;
+      --folder: #f3bd52;
+      --selected: #e7f1fb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      color: var(--text);
+      background: #fff;
+      font-family: "Yu Gothic UI", "Meiryo", sans-serif;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .explorer {
+      display: grid;
+      grid-template-rows: 64px 44px 1fr;
+      height: 100vh;
+    }
+
+    .titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 18px;
+      background: var(--header);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .title {
+      font-weight: 700;
+    }
+
+    .search {
+      width: min(360px, 38vw);
+      height: 36px;
+      padding: 0 12px;
+      border: 1px solid #cbd4df;
+      border-radius: 5px;
+      background: #fff;
+      outline: none;
+    }
+
+    .search:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(23, 105, 170, 0.12);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .tool-button,
+    .view-button {
+      height: 32px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .tool-button {
+      padding: 0 11px;
+    }
+
+    .view-button {
+      width: 32px;
+      font-size: 17px;
+    }
+
+    .tool-button:hover,
+    .view-button:hover,
+    .view-button.active {
+      border-color: #cbd4df;
+      background: #eef4fa;
+    }
+
+    .toolbar-spacer {
+      flex: 1;
+    }
+
+    .sync-status {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .sync-status.error {
+      color: #b42318;
+    }
+
+    .body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+    }
+
+    .main {
+      display: grid;
+      grid-template-rows: 42px 1fr;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .crumb {
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .content {
+      overflow: auto;
+      padding: 16px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
+      align-content: start;
+    }
+
+    .grid.list {
+      display: block;
+    }
+
+    .item {
+      position: relative;
+      min-height: 112px;
+      padding: 14px 10px 8px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      text-align: center;
+      cursor: default;
+      user-select: none;
+    }
+
+    .grid.list .item {
+      display: grid;
+      grid-template-columns: 42px 1fr 120px;
+      align-items: center;
+      min-height: 46px;
+      gap: 8px;
+      padding: 5px 10px;
+      text-align: left;
+    }
+
+    .item:hover {
+      border-color: #e3e9ef;
+      background: #f7fafd;
+    }
+
+    .item.selected {
+      border-color: #bdd8ef;
+      background: var(--selected);
+    }
+
+    .item-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 68px;
+      color: #788796;
+      font-size: 42px;
+    }
+
+    .grid.list .item-icon {
+      height: 34px;
+      font-size: 24px;
+    }
+
+    .item.folder .item-icon {
+      color: var(--folder);
+    }
+
+    .item-name {
+      display: block;
+      overflow: hidden;
+      margin-top: 4px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+
+    .grid.list .item-name {
+      margin: 0;
+    }
+
+    .item-meta {
+      display: none;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .grid.list .item-meta {
+      display: block;
+    }
+
+    .empty {
+      grid-column: 1 / -1;
+      padding: 60px 20px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    @media (max-width: 700px) {
+      .explorer {
+        grid-template-rows: 58px 44px 1fr;
+      }
+
+      .body {
+        grid-template-columns: 1fr;
+      }
+
+      .search {
+        width: 45vw;
+      }
+    }
+  </style>
+
+
+  <main class="explorer">
+    <header class="titlebar">
+      <div class="title">エクスプローラー</div>
+      <input id="searchInput" class="search" type="search" placeholder="ファイルを検索" aria-label="ファイルを検索">
+    </header>
+
+    <nav class="toolbar" aria-label="操作">
+      <button id="newFolderButton" class="tool-button" type="button">新しいフォルダー</button>
+      <button id="uploadButton" class="tool-button" type="button">アップロード</button>
+      <button id="deleteButton" class="tool-button" type="button">削除</button>
+      <span id="syncStatus" class="sync-status" role="status" aria-live="polite">接続中...</span>
+      <div class="toolbar-spacer"></div>
+      <button class="view-button active" type="button" data-view="grid" aria-label="アイコン表示">▦</button>
+      <button class="view-button" type="button" data-view="list" aria-label="一覧表示">☷</button>
+    </nav>
+
+    <div class="body">
+      <section class="main">
+        <div id="breadcrumb" class="breadcrumb"></div>
+        <div id="content" class="content"></div>
+      </section>
+    </div>
+  </main>
+
+  <input id="fileInput" type="file" multiple>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script>
+    const MAX_FILE_SIZE = 20 * 1024 * 1024;
+    const itemsCollectionName = "explorerItems";
+    let currentPath = [];
+    let viewMode = "grid";
+    let currentItems = [];
+    const selected = new Set();
+    let unsubscribeFromItems = null;
+    let db;
+    let storage;
+
+    const content = document.getElementById("content");
+    const breadcrumb = document.getElementById("breadcrumb");
+    const searchInput = document.getElementById("searchInput");
+    const fileInput = document.getElementById("fileInput");
+    const syncStatus = document.getElementById("syncStatus");
+
+    function setStatus(message, isError) {
+      syncStatus.textContent = message;
+      syncStatus.classList.toggle("error", Boolean(isError));
+    }
+
+    function iconFor(item) {
+      return item.type === "folder" ? "▰" : "▧";
+    }
+
+    function getCurrentLocation() {
+      return currentPath.length
+        ? currentPath[currentPath.length - 1].id
+        : null;
+    }
+
+    function showError(message, error) {
+      console.error(message, error);
+      setStatus(`${message} ${error.message || error}`, true);
+    }
+
+    function renderLoading(message) {
+      content.textContent = message;
+      content.style.color = "var(--muted)";
+      content.style.textAlign = "center";
+      content.style.padding = "60px 20px";
+    }
+
+    function render() {
+      breadcrumb.innerHTML = "";
+
+      const pathItems = [{ id: null, name: "ドキュメント" }, ...currentPath];
+      pathItems.forEach((pathItem, index) => {
+        if (index > 0) {
+          const separator = document.createElement("span");
+          separator.textContent = "›";
+          breadcrumb.appendChild(separator);
+        }
+
+        if (index === pathItems.length - 1) {
+          const current = document.createElement("span");
+          current.textContent = pathItem.name;
+          breadcrumb.appendChild(current);
+        } else {
+          const crumb = document.createElement("button");
+          crumb.className = "crumb";
+          crumb.type = "button";
+          crumb.textContent = pathItem.name;
+          crumb.addEventListener("click", () => {
+            currentPath = currentPath.slice(0, index);
+            searchInput.value = "";
+            watchCurrentFolder();
+          });
+          breadcrumb.appendChild(crumb);
+        }
+      });
+
+      const grid = document.createElement("div");
+      grid.className = "grid" + (viewMode === "list" ? " list" : "");
+
+      const query = searchInput.value.trim().toLowerCase();
+      const items = currentItems.filter(item =>
+        item.name.toLowerCase().includes(query)
+      );
+
+      if (items.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = query
+          ? "一致する項目はありません。"
+          : "このフォルダーは空です。";
+        grid.appendChild(empty);
+      }
+
+      items.forEach(item => {
+        const element = document.createElement("div");
+        element.className = "item " + (item.type === "folder" ? "folder" : "file");
+        if (selected.has(item.id)) element.classList.add("selected");
+        element.dataset.name = item.name;
+        element.tabIndex = 0;
+
+        const icon = document.createElement("span");
+        icon.className = "item-icon";
+        icon.textContent = iconFor(item);
+
+        const name = document.createElement("span");
+        name.className = "item-name";
+        name.textContent = item.name;
+
+        const meta = document.createElement("span");
+        meta.className = "item-meta";
+        meta.textContent = item.type === "folder"
+          ? "フォルダー"
+          : formatFileSize(item.size || 0);
+
+        element.append(icon, name, meta);
+
+        element.addEventListener("click", event => {
+          if (!event.ctrlKey && !event.metaKey) {
+            grid.querySelectorAll(".item.selected").forEach(node => {
+              node.classList.remove("selected");
+            });
+            selected.clear();
+          }
+
+          if (selected.has(item.id)) {
+            selected.delete(item.id);
+            element.classList.remove("selected");
+          } else {
+            selected.add(item.id);
+            element.classList.add("selected");
+          }
+        });
+
+        element.addEventListener("dblclick", async () => {
+          if (item.type === "folder") {
+            currentPath.push({ id: item.id, name: item.name });
+            searchInput.value = "";
+            watchCurrentFolder();
+          } else if (item.storagePath) {
+            const fileWindow = window.open("about:blank", "_blank");
+            if (!fileWindow) {
+              setStatus("ファイルを開くにはポップアップを許可してください。", true);
+              return;
+            }
+
+            try {
+              const url = await storage.ref(item.storagePath).getDownloadURL();
+              fileWindow.location.href = url;
+            } catch (error) {
+              fileWindow.close();
+              showError("ファイルを開けませんでした。", error);
+            }
+          }
+        });
+
+        grid.appendChild(element);
+      });
+
+      content.replaceChildren(grid);
+      content.style.color = "";
+      content.style.textAlign = "";
+      content.style.padding = "";
+    }
+
+    function formatFileSize(size) {
+      if (size < 1024) return `${size} B`;
+      if (size < 1024 * 1024) return `${Math.ceil(size / 1024)} KB`;
+      return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function watchCurrentFolder() {
+      if (unsubscribeFromItems) unsubscribeFromItems();
+      currentItems = [];
+      selected.clear();
+      renderLoading("読み込み中...");
+      setStatus("同期中...");
+
+      let query = db.collection(itemsCollectionName)
+        .where("parentId", "==", getCurrentLocation());
+
+      unsubscribeFromItems = query.onSnapshot(snapshot => {
+        currentItems = snapshot.docs.map(document => ({
+          ...document.data(),
+          id: document.id
+        }));
+        const existingIds = new Set(currentItems.map(item => item.id));
+        [...selected].forEach(id => {
+          if (!existingIds.has(id)) selected.delete(id);
+        });
+        render();
+        setStatus("同期中 · 変更は自動保存されます");
+      }, error => {
+        showError("一覧の同期に失敗しました。", error);
+        renderLoading("データを読み込めませんでした。");
+      });
+    }
+
+    async function createFolder() {
+      const name = prompt("フォルダー名を入力してください", "新しいフォルダー");
+      if (!name || !name.trim()) return;
+
+      const folderName = name.trim();
+      if (currentItems.some(item => item.name === folderName)) {
+        alert("同じ名前の項目があります。");
+        return;
+      }
+
+      try {
+        await db.collection(itemsCollectionName).add({
+          name: folderName,
+          type: "folder",
+          parentId: getCurrentLocation(),
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      } catch (error) {
+        showError("フォルダーを作成できませんでした。", error);
+      }
+    }
+
+    async function uploadFiles(files) {
+      for (const file of files) {
+        if (file.size > MAX_FILE_SIZE) {
+          setStatus(`${file.name}: 20 MBを超えるファイルはアップロードできません。`, true);
+          continue;
+        }
+
+        if (currentItems.some(item => item.name === file.name)) {
+          setStatus(`${file.name}: 同じ名前の項目があります。`, true);
+          continue;
+        }
+
+        const documentRef = db.collection(itemsCollectionName).doc();
+        const storagePath = `explorer/${documentRef.id}`;
+        let storageUploadCompleted = false;
+
+        try {
+          setStatus(`${file.name} をアップロード中...`);
+          await storage.ref(storagePath).put(file, {
+            contentType: file.type || "application/octet-stream"
+          });
+          storageUploadCompleted = true;
+          await documentRef.set({
+            name: file.name,
+            type: "file",
+            parentId: getCurrentLocation(),
+            size: file.size,
+            storagePath,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        } catch (error) {
+          if (storageUploadCompleted) {
+            try {
+              await storage.ref(storagePath).delete();
+            } catch (cleanupError) {
+              console.error("失敗したアップロードの後片付けに失敗しました。", cleanupError);
+            }
+          }
+          showError(`${file.name} を保存できませんでした。`, error);
+        }
+      }
+    }
+
+    async function deleteItemAndChildren(item) {
+      if (item.type === "folder") {
+        const children = await db.collection(itemsCollectionName)
+          .where("parentId", "==", item.id)
+          .get();
+        for (const child of children.docs) {
+          await deleteItemAndChildren({ ...child.data(), id: child.id });
+        }
+      }
+
+      if (item.storagePath) {
+        await storage.ref(item.storagePath).delete();
+      }
+      await db.collection(itemsCollectionName).doc(item.id).delete();
+    }
+
+    async function deleteSelectedItems() {
+      if (selected.size === 0) {
+        alert("削除する項目を選択してください。");
+        return;
+      }
+
+      if (!confirm("選択した項目を削除しますか？")) return;
+
+      const itemsToDelete = currentItems.filter(item => selected.has(item.id));
+      try {
+        for (const item of itemsToDelete) {
+          await deleteItemAndChildren(item);
+        }
+        selected.clear();
+      } catch (error) {
+        showError("項目を削除できませんでした。", error);
+      }
+    }
+
+    document.querySelectorAll(".view-button").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".view-button").forEach(node =>
+          node.classList.remove("active")
+        );
+        button.classList.add("active");
+        viewMode = button.dataset.view;
+        render();
+      });
+    });
+
+    document.getElementById("newFolderButton")
+      .addEventListener("click", createFolder);
+    document.getElementById("uploadButton").addEventListener("click", () => {
+      fileInput.click();
+    });
+    document.getElementById("deleteButton")
+      .addEventListener("click", deleteSelectedItems);
+    fileInput.addEventListener("change", async () => {
+      await uploadFiles([...fileInput.files]);
+      fileInput.value = "";
+    });
+    searchInput.addEventListener("input", render);
+
+    async function initializeExplorer() {
+      const config = window.explorerFirebaseConfig;
+      if (!config || !config.apiKey || config.apiKey === "YOUR_API_KEY") {
+        renderLoading("Firebaseの設定が必要です。");
+        setStatus("firebase-config.js に専用プロジェクトの設定を入力してください。", true);
+        return;
+      }
+
+      try {
+        const app = firebase.initializeApp(config);
+        db = app.firestore();
+        storage = app.storage();
+        await app.auth().signInAnonymously();
+
+        const seedRef = db.collection("explorerMeta").doc("initialFolders");
+        await db.runTransaction(async transaction => {
+          const seed = await transaction.get(seedRef);
+          if (seed.exists) return;
+
+          transaction.set(seedRef, {
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+
+          [
+            { id: "starter_project", name: "プロジェクト" },
+            { id: "starter_documents", name: "資料" },
+            { id: "starter_images", name: "画像" }
+          ].forEach(folder => {
+            transaction.set(db.collection(itemsCollectionName).doc(folder.id), {
+              name: folder.name,
+              type: "folder",
+              parentId: null,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          });
+        });
+
+        watchCurrentFolder();
+      } catch (error) {
+        showError("共有フォルダーに接続できませんでした。", error);
+        renderLoading("Firebaseの設定とアクセスルールを確認してください。");
+      }
+    }
+
+    initializeExplorer();
+  </script>
+</body>
+</html>
