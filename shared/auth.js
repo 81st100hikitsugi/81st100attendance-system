@@ -1,6 +1,6 @@
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { doc, getDoc, getDocFromCache } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { auth, db, persistenceReady, appPerf } from "./firebase.js";
+import { auth, db, appPerf } from "./firebase.js";
 
 export async function getUserProfile(user) {
   if (!user) return null;
@@ -20,7 +20,12 @@ export async function getUserProfile(user) {
 
   // 初回ログインなどキャッシュがない場合のみサーバーから取得する。
   appPerf.mark("profile:server-read:start");
-  const snapshot = await getDoc(profileRef);
+  const snapshot = await Promise.race([
+    getDoc(profileRef),
+    new Promise((_, reject) => {
+      setTimeout(() => reject(new Error("プロフィール取得がタイムアウトしました。")), 3500);
+    })
+  ]);
   appPerf.mark("profile:server-read:end");
   appPerf.measure("profile-server-read", "profile:server-read:start", "profile:server-read:end");
   if (!snapshot.exists()) return null;
