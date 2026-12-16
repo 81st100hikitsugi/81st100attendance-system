@@ -109,7 +109,7 @@ self.addEventListener("fetch", (event) => {
     const cachedPromise = caches.match(request, { ignoreSearch: true });
     const refreshPromise = fetch(request, { cache: "no-store" }).then(async (response) => {
       if (response && response.ok) {
-        await caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
+        await caches.open(CACHE_NAME).then((cache) => cache.put(new Request(url.origin + url.pathname), response.clone()));
       }
       return response;
     });
