@@ -1,4 +1,4 @@
-const CACHE_NAME = "attendance-system-v69";
+const CACHE_NAME = "attendance-system-v70";
 const FIREBASE_SDK_ASSETS = [
   "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
   "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
@@ -103,52 +103,59 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 共通ヘッダーのCSS・JavaScriptは古いクエリ付きURLのキャッシュが残っていても、
-  // オンライン時は必ず最新ファイルを取得する。
+  // 共通ヘッダーのCSS・JavaScriptはキャッシュを即時返却し、
+  // 最新版の確認・更新はバックグラウンドで行う（画面描画を通信待ちにしない）。
   if (url.origin === self.location.origin && /\/shared\/app-shell\.(css|js)$/.test(url.pathname)) {
-    event.respondWith(
-      fetch(request, { cache: "no-store" }).then(async (response) => {
-        if (response && response.ok) {
-          const copy = response.clone();
-          await caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      }).catch(async () => {
-        const cached = await caches.match(request, { ignoreSearch: true });
-        if (cached) return cached;
-        return new Response("オフラインです。共通スタイルを取得できませんでした。", {
-          status: 503,
-          headers: { "Content-Type": "text/plain; charset=utf-8" }
-        });
+    const cachedPromise = caches.match(request, { ignoreSearch: true });
+    const refreshPromise = fetch(request, { cache: "no-store" }).then(async (response) => {
+      if (response && response.ok) {
+        await caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
+      }
+      return response;
+    });
+    event.waitUntil(cachedPromise.then((cached) =>
+      cached ? refreshPromise.then(() => undefined).catch(() => undefined) : Promise.resolve()
+    ));
+    event.respondWith(cachedPromise.then((cached) => cached || refreshPromise.catch(() =>
+      new Response("オフラインです。共通スタイルを取得できませんでした。", {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8" }
       })
-    );
+    )));
     return;
   }
 
-  // HTMLはネットワークを優先するが、応答が4秒以内にない場合は保存済みページを表示する。
-  // クエリ付きの教科ページも、同じパスのキャッシュを利用できる。
+  // 既に開いたことのあるHTMLはキャッシュを即時表示し、最新版の取得は裏側で行う。
+  // 初回訪問でキャッシュがない場合のみネットワーク応答を待つ。
   if (request.mode === "navigate" && url.origin === self.location.origin) {
-    event.respondWith((async () => {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-      try {
-        const response = await fetch(request, { cache: "no-store", signal: controller.signal });
+    const cachedPromise = caches.match(request, { ignoreSearch: true });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+    const refreshPromise = fetch(request, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
         clearTimeout(timeoutId);
         if (response && response.ok) {
-          const copy = response.clone();
-          await caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          await caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
         }
         return response;
-      } catch (error) {
+      })
+      .catch((error) => {
         clearTimeout(timeoutId);
-        const cached = await caches.match(request, { ignoreSearch: true });
-        if (cached) return cached;
-        return new Response("オフラインです。このページはまだキャッシュされていません。", {
+        throw error;
+      });
+    // キャッシュがある場合はネットワーク更新を待たずに描画する。
+    event.waitUntil(cachedPromise.then((cached) =>
+      cached ? refreshPromise.then(() => undefined).catch(() => undefined) : Promise.resolve()
+    ));
+    event.respondWith(cachedPromise.then((cached) => {
+      if (cached) return cached;
+      return refreshPromise.catch(() => new Response(
+        "オフラインです。このページはまだキャッシュされていません。", {
           status: 503,
           headers: { "Content-Type": "text/plain; charset=utf-8" }
-        });
-      }
-    })());
+        }
+      ));
+    }));
     return;
   }
 
