@@ -51,7 +51,6 @@ export const appPerf = (() => {
   return { enabled, mark, measure, report, history };
 })();
 
-const firebaseModuleStarted = true;
 appPerf.mark("firebase:module-start");
 
 
