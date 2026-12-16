@@ -43,7 +43,7 @@
 import { db } from "./shared/firebase.js";
 import { requireAdmin } from "./shared/auth.js";
 import { mountAppShell } from "./shared/app-shell.js?v=20261120-10";
-import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { collection, getDocs, getDocsFromCache } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
 const links = [
@@ -52,6 +52,19 @@ const links = [
   { id:"learning", label:"学習", href:"./learning/index.html" },
   { id:"wood", label:"木材", href:"./wood/index.html" }
 ];
+
+async function readDocs(ref) {
+  try {
+    return await getDocs(ref);
+  } catch (error) {
+    // 通信断・タイムアウト時だけ端末内キャッシュへ切り替える。
+    // 権限エラーなどをキャッシュで隠さない。
+    if (navigator.onLine && !["unavailable", "deadline-exceeded"].includes(error?.code)) {
+      throw error;
+    }
+    return await getDocsFromCache(ref);
+  }
+}
 
 function isoWeekId(date) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -140,8 +153,8 @@ async function load() {
   $("resultRows").replaceChildren();
   try {
     const [studentsSnapshot, attendanceSnapshot] = await Promise.all([
-      getDocs(collection(db, "students")),
-      getDocs(collection(db, "attendanceItems"))
+      readDocs(collection(db, "students")),
+      readDocs(collection(db, "attendanceItems"))
     ]);
     const names = new Map(studentsSnapshot.docs.map(d => [d.id, d.data().name || "名前未設定"]));
     const weekDates = getWeekDates(weekId);
@@ -204,7 +217,9 @@ async function load() {
       row.append(cell);
       $("resultRows").append(row);
     }
-    $("statusMessage").textContent = schedules.length + " 件の予定を確認しました。";
+    const fromCache = studentsSnapshot.metadata.fromCache || attendanceSnapshot.metadata.fromCache;
+    $("statusMessage").textContent = schedules.length + " 件の予定を確認しました。" +
+      (fromCache ? "（端末に保存されたデータを表示中）" : "");
   } catch (error) {
     console.error("遅刻・早退確認エラー:", error);
     $("statusMessage").textContent = "読み込みに失敗しました。シフト・打刻データとFirestoreの権限を確認してください。";
