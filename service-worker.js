@@ -1,4 +1,4 @@
-const CACHE_NAME = "attendance-system-v68";
+const CACHE_NAME = "attendance-system-v69";
 const FIREBASE_SDK_ASSETS = [
   "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
   "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
@@ -17,6 +17,7 @@ const CORE_ASSETS = [
   "./admin_shift_create.html",
   "./admin_students.html",
   "./admin_shift_attendance_all.html",
+  "./admin_late_early.html",
   "./admin_notifications_create.html",
   "./tablet.html",
   "./admin_work_plans.html",
@@ -113,7 +114,7 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       }).catch(async () => {
-        const cached = await caches.match(request);
+        const cached = await caches.match(request, { ignoreSearch: true });
         if (cached) return cached;
         return new Response("オフラインです。共通スタイルを取得できませんでした。", {
           status: 503,
