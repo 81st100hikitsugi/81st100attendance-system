@@ -135,7 +135,7 @@ self.addEventListener("fetch", (event) => {
       .then(async (response) => {
         clearTimeout(timeoutId);
         if (response && response.ok) {
-          await caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
+          await caches.open(CACHE_NAME).then((cache) => cache.put(new Request(url.origin + url.pathname), response.clone()));
         }
         return response;
       })
