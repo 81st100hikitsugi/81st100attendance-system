@@ -65,7 +65,7 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/fi
 // Firebase設定
 // ==================================
 
-import { auth, db } from "./shared/firebase.js";
+import { auth, db, appPerf } from "./shared/firebase.js";
   import { getUserProfile } from "./shared/auth.js";
   import { mountAppShell } from "./shared/app-shell.js?v=20261120-10";
 
@@ -179,6 +179,7 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   currentUserId = user.uid;
+  appPerf.mark("page:init:start");
 
     const profile = await getUserProfile(user);
     if (!profile) {
