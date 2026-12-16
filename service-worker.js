@@ -124,18 +124,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // HTMLはオンライン時にネットワークを優先し、更新版をキャッシュへ保存する。
-  // オフライン時のみ保存済みHTMLを返す。クエリ付きの教科ページにも対応する。
+  // HTMLはネットワークを優先するが、応答が4秒以内にない場合は保存済みページを表示する。
+  // クエリ付きの教科ページも、同じパスのキャッシュを利用できる。
   if (request.mode === "navigate" && url.origin === self.location.origin) {
     event.respondWith((async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
       try {
-        const response = await fetch(request, { cache: "no-store" });
+        const response = await fetch(request, { cache: "no-store", signal: controller.signal });
+        clearTimeout(timeoutId);
         if (response && response.ok) {
           const copy = response.clone();
           await caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }
         return response;
       } catch (error) {
+        clearTimeout(timeoutId);
         const cached = await caches.match(request, { ignoreSearch: true });
         if (cached) return cached;
         return new Response("オフラインです。このページはまだキャッシュされていません。", {
