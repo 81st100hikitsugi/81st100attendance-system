@@ -68,6 +68,13 @@
   const loginPanel = document.getElementById("loginPanel");
   const authStatus = document.getElementById("authStatus");
 
+  // ログイン状態の保存先を明示する。Firestoreキャッシュの準備は待たない。
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+  } catch (error) {
+    console.error("ログイン状態の保存設定に失敗しました:", error);
+  }
+
   onAuthStateChanged(auth, (user) => {
     if (user) {
       window.location.replace("home.html");
