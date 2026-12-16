@@ -1,17 +1,28 @@
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { doc, getDoc, getDocFromCache } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { auth, db, persistenceReady, appPerf } from "./firebase.js";
 
 export async function getUserProfile(user) {
   if (!user) return null;
-  appPerf.mark("profile:cache-wait:start");
-  await persistenceReady;
-  appPerf.mark("profile:cache-wait:end");
-  appPerf.measure("profile-cache-wait", "profile:cache-wait:start", "profile:cache-wait:end");
-  appPerf.mark("profile:document-read:start");
-  const snapshot = await getDoc(doc(db, "students", user.uid));
-  appPerf.mark("profile:document-read:end");
-  appPerf.measure("profile-document-read", "profile:document-read:start", "profile:document-read:end");
+  // 起動時にFirestoreの永続化初期化やネットワーク応答を待たず、
+  // まず端末内キャッシュからプロフィールを取得する。
+  const profileRef = doc(db, "students", user.uid);
+  appPerf.mark("profile:cache-read:start");
+  try {
+    const cached = await getDocFromCache(profileRef);
+    appPerf.mark("profile:cache-read:end");
+    appPerf.measure("profile-cache-read", "profile:cache-read:start", "profile:cache-read:end");
+    if (cached.exists()) return { uid: user.uid, ...cached.data() };
+  } catch (cacheError) {
+    appPerf.mark("profile:cache-read:end");
+    appPerf.measure("profile-cache-read", "profile:cache-read:start", "profile:cache-read:end");
+  }
+
+  // 初回ログインなどキャッシュがない場合のみサーバーから取得する。
+  appPerf.mark("profile:server-read:start");
+  const snapshot = await getDoc(profileRef);
+  appPerf.mark("profile:server-read:end");
+  appPerf.measure("profile-server-read", "profile:server-read:start", "profile:server-read:end");
   if (!snapshot.exists()) return null;
   return { uid: user.uid, ...snapshot.data() };
 }
