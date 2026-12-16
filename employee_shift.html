@@ -65,7 +65,7 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/fi
 // Firebase設定
 // ==================================
 
-import { auth, db, appPerf } from "./shared/firebase.js";
+import { auth, db } from "./shared/firebase.js";
   import { getUserProfile } from "./shared/auth.js";
   import { mountAppShell } from "./shared/app-shell.js?v=20261120-10";
 
@@ -172,16 +172,13 @@ function dateToKey(date) {
 // ==================================
 
 onAuthStateChanged(auth, async (user) => {
-  appPerf.mark("auth:callback");
-  appPerf.measure("navigation-to-auth-callback", "navigation:start", "auth:callback");
 
-if (!user) {
+  if (!user) {
     window.location.href = "index.html";
     return;
   }
 
   currentUserId = user.uid;
-  appPerf.mark("page:init:start");
 
     const profile = await getUserProfile(user);
     if (!profile) {
@@ -205,9 +202,6 @@ if (!user) {
 
   try {
     await loadShift(currentWeek);
-    appPerf.mark("page:init:end");
-    appPerf.measure("page-initialization", "page:init:start", "page:init:end");
-    appPerf.measure("navigation-to-page-ready", "navigation:start", "page:init:end");
   } catch (error) {
     console.error(error);
     statusMessage.textContent =
@@ -248,10 +242,7 @@ async function loadShift(weekId) {
     where("userId", "==", currentUserId)
   );
 
-  appPerf.mark("attendance:query:start");
   const snapshot = await getDocs(attendanceQuery);
-  appPerf.mark("attendance:query:end");
-  appPerf.measure("attendance-data-query", "attendance:query:start", "attendance:query:end");
 
 
   // 本人の出勤予定を整理
@@ -279,10 +270,7 @@ async function loadShift(weekId) {
 
 
   // 表を作成
-  appPerf.mark("attendance:render:start");
   buildShiftTable(weekDates, scheduledCells);
-  appPerf.mark("attendance:render:end");
-  appPerf.measure("attendance-initial-render", "attendance:render:start", "attendance:render:end");
 
   if (scheduledCells.size === 0) {
     statusMessage.textContent =

@@ -78,7 +78,7 @@
 </div>
 <script type="module">
 import {collection,getDocs,getDocsFromCache,doc,addDoc,updateDoc,deleteDoc,writeBatch,query,where,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import {db,persistenceReady,appPerf} from "../shared/firebase.js";
+import {db,persistenceReady} from "../shared/firebase.js";
 import {requireUser} from "../shared/auth.js";
 import {mountAppShell} from "../shared/app-shell.js?v=20261122-3";
 const $=id=>document.getElementById(id), processes=["未着手","罫書き","切断","やすり","組立","完了"];
@@ -120,21 +120,11 @@ function options(select,values){select.replaceChildren();for(const value of valu
 function refreshAssigneeOptions(){const values=[...new Set(items.map(assigneeOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja"));options($("assigneeFilter"),values);const box=$("headerAssigneeFilter");box.replaceChildren();for(const value of values){const label=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.value=value;label.append(input,document.createTextNode(value));box.append(label)}}
 async function readDocs(ref){try{return await getDocs(ref)}catch(error){if(!navigator.onLine)return await getDocsFromCache(ref);throw error}}
 async function load(){
- appPerf.mark("wood:load:start");
  status("データを読み込んでいます...");
  await persistenceReady;
- appPerf.mark("wood:query:start");
  const [g,i]=await Promise.all([readDocs(collection(db,"woodGroups")),readDocs(collection(db,"woodItems"))]);
- appPerf.mark("wood:query:end");
- appPerf.measure("wood-data-query", "wood:query:start", "wood:query:end");
  groups=g.docs.map(d=>({id:d.id,...d.data()}));items=i.docs.map(d=>({id:d.id,...d.data()}));
- appPerf.mark("wood:initial-render:start");
- refreshAssigneeOptions();restoreFilters();if(!Object.keys(activeFilters).length)clear();else render();
- appPerf.mark("wood:initial-render:end");
- appPerf.measure("wood-initial-render", "wood:initial-render:start", "wood:initial-render:end");
- if(!online)status("オフライン中のため閲覧のみ利用できます。");else status("読み込み完了");
- appPerf.mark("wood:load:end");
- appPerf.measure("wood-total-load", "wood:load:start", "wood:load:end");
+ refreshAssigneeOptions();restoreFilters();if(!Object.keys(activeFilters).length)clear();else render();if(!online)status("オフライン中のため閲覧のみ利用できます。");else status("読み込み完了");
 }
 function selectedValues(id){const el=$(id);return el.matches("select")?[...el.selectedOptions].map(o=>o.value):[...el.querySelectorAll('input[type="checkbox"]:checked')].map(o=>o.value)}
 function render(){
