@@ -92,7 +92,7 @@
   <script type="module">
     import { signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
     import { collection, getDocs, getDocsFromCache, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-    import { auth, db, persistenceReady } from "./shared/firebase.js";
+    import { auth, db, persistenceReady, appPerf } from "./shared/firebase.js";
     import { requireUser } from "./shared/auth.js";
     import { mountAppShell } from "./shared/app-shell.js?v=20261120-10";
 
@@ -225,7 +225,22 @@
           ]
         });
         await persistenceReady;
-        await Promise.all([loadWorkPlans(), loadTodayShift(user.uid), loadReservedWood(user.uid)]);
+        const timedLoad = async (name, task) => {
+          appPerf.mark(name + ":start");
+          try { return await task(); }
+          finally {
+            appPerf.mark(name + ":end");
+            appPerf.measure(name, name + ":start", name + ":end");
+          }
+        };
+        appPerf.mark("home:data:start");
+        await Promise.all([
+          timedLoad("home-work-plans", () => loadWorkPlans()),
+          timedLoad("home-today-shift", () => loadTodayShift(user.uid)),
+          timedLoad("home-reserved-wood", () => loadReservedWood(user.uid))
+        ]);
+        appPerf.mark("home:data:end");
+        appPerf.measure("home-data-load", "home:data:start", "home:data:end");
         byId("loadStatus").textContent = "表示内容は本日の登録状況に基づいています。";
       },
       onError: (error) => {
