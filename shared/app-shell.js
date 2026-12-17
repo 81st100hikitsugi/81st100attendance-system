@@ -90,6 +90,22 @@ function prepareNavigationLink(link) {
   link.addEventListener("touchstart", warm, { passive: true, once: true });
 }
 
+function mountDiagnosticShortcut() {
+  const enabled = (() => {
+    try { return localStorage.getItem("ipadPwaSkipFirestorePersistenceTest") === "1"; }
+    catch { return false; }
+  })();
+  const existing = document.getElementById("ipad-pwa-diagnostic-shortcut");
+  if (!enabled) { existing?.remove(); return; }
+  if (existing) return;
+  const link = document.createElement("a");
+  link.id = "ipad-pwa-diagnostic-shortcut";
+  link.href = new URL("../ipad-pwa-diagnostic.html", import.meta.url).href;
+  link.textContent = "iPad診断";
+  link.style.cssText = "position:fixed;right:12px;bottom:88px;z-index:10000;padding:10px 14px;border-radius:999px;background:#263445;color:#fff;text-decoration:none;font:600 14px system-ui;box-shadow:0 2px 8px #0003";
+  document.body.append(link);
+}
+
 export function mountAppShell({
   active = "",
   profile = {},
@@ -98,6 +114,7 @@ export function mountAppShell({
   homeHref = "../home.html",
   logoutUrl = "../index.html"
 } = {}) {
+  mountDiagnosticShortcut();
   const existingShell = root.querySelector(".app-shell");
   if (existingShell) {
     const nav = existingShell.querySelector(".app-bottom-nav");

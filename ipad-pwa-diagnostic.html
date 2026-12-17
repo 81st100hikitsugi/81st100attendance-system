@@ -24,7 +24,12 @@ FirestoreのIndexedDB永続化だけを一時的にスキップします。ロ�
 </div>
 <button id="start">検証モードを有効にしてホームへ</button>
 <button id="stop" class="secondary">検証モードを解除してホームへ</button>
-<p><small>有効化後は、ホーム画面のPWAアイコンから開いてください。解除ボタンは通常動作に戻すためのものです。</small></p>
+<hr>
+<h2>詳細診断</h2>
+<p>このボタンはログイン状態の復元と、利用者プロフィールの読み取りだけを確認します。データは変更しません。</p>
+<button id="run">認証・プロフィール診断を実行</button>
+<div id="results" aria-live="polite"></div>
+<p><small>診断結果には個人情報や利用者IDを表示しません。各処理は15秒でタイムアウトします。</small></p>
 </main>
 <script>
 const key="ipadPwaSkipFirestorePersistenceTest";
@@ -35,6 +40,42 @@ document.getElementById("start").addEventListener("click",()=>{
 document.getElementById("stop").addEventListener("click",()=>{
   try{localStorage.removeItem(key);location.replace("./home.html");}
   catch(e){alert("端末の設定を変更できませんでした。");}
+});
+</script>
+<script type="module">
+const results=document.getElementById("results");
+function line(label,value,ok){
+ const p=document.createElement("p");
+ p.textContent=label+"："+value;
+ p.style.cssText="padding:10px;border-radius:7px;background:"+(ok===true?"#e8f5e9":ok===false?"#ffebee":"#eef2f7")+";color:#202833";
+ results.append(p);
+}
+function timeout(promise,label){
+ return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+"が15秒以内に完了しませんでした")),15000))]);
+}
+document.getElementById("run").addEventListener("click",async()=>{
+ results.replaceChildren();
+ line("検証モード",localStorage.getItem("ipadPwaSkipFirestorePersistenceTest")==="1"?"有効":"無効",localStorage.getItem("ipadPwaSkipFirestorePersistenceTest")==="1");
+ line("Service Worker",navigator.serviceWorker?.controller?"制御中":"制御なし",!!navigator.serviceWorker?.controller);
+ try{
+  line("Firebase SDK","読み込み中",null);
+  const [{auth,db},{onAuthStateChanged},{doc,getDoc}]=await Promise.all([
+   import("./shared/firebase.js"),
+   import("https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js"),
+   import("https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js")
+  ]);
+  line("Firebase SDK","読み込み成功",true);
+  const user=await timeout(new Promise((resolve,reject)=>{
+   const stop=onAuthStateChanged(auth,u=>{stop();resolve(u)},e=>{stop();reject(e)});
+  }),"ログイン状態の復元");
+  if(!user){line("ログイン状態","ログインユーザーを確認できませんでした",false);return}
+  line("ログイン状態","復元成功",true);
+  const snap=await timeout(getDoc(doc(db,"students",user.uid)),"プロフィール読み取り");
+  line("プロフィール読み取り",snap.exists()?"成功":"対象プロフィールが見つかりません",snap.exists());
+ }catch(e){
+  console.error("[iPad PWA診断]",e);
+  line("診断結果",e?.message||"不明なエラー",false);
+ }
 });
 </script>
 </body>
