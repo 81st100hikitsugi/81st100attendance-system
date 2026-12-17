@@ -52,8 +52,7 @@ export function mountAppShell({
       });
     }
     document.body.classList.remove("app-shell-pending");
-    document.body.classList.remove("app-shell-pending");
-  document.body.classList.add("app-shell-ready");
+    document.body.classList.add("app-shell-ready");
     return existingShell;
   }
   const shell = document.createElement("div");
@@ -123,6 +122,7 @@ export function mountAppShell({
 
   shell.append(nav);
   root.prepend(shell);
+  document.body.classList.remove("app-shell-pending");
   document.body.classList.add("app-shell-ready");
   return shell;
 }
