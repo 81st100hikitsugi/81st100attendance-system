@@ -29,6 +29,8 @@
     .system-link strong { display: block; margin-bottom: 5px; color: #2469ad; }
     .system-link span { font-size: .88rem; color: #667085; }
     #loadStatus { margin: 18px 0 0; font-size: .85rem; color: #667085; }
+    .diagnostic-link { margin: 8px 0 0; text-align: right; font-size: .78rem; }
+    .diagnostic-link a { color: #667085; text-decoration: underline; }
     .account-actions { display: flex; justify-content: flex-end; margin-top: 18px; }
     .logout-button { min-height: 42px; padding: 9px 18px; border: 1px solid #d5a3a3; border-radius: 9px; background: #fff; color: #a33b3b; font: inherit; font-weight: 600; cursor: pointer; }
     .logout-button:hover { background: #fff5f5; border-color: #c66; }
@@ -87,6 +89,7 @@
       <button type="button" class="logout-button" id="logoutButton">ログアウト</button>
     </div>
     <p id="loadStatus" role="status"></p>
+    <p class="diagnostic-link"><a href="./ipad-pwa-diagnostic.html">iPad PWA 診断（検証用）</a></p>
   </main>
 
   <script type="module">
