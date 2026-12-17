@@ -16,19 +16,21 @@ export async function getUserProfile(user) {
  // 後からシェルが挿入されて本文全体が押し下げられるレイアウトシフトを防ぐ。
 function mountShellBeforeAuthentication() {
   if (!document.body?.classList.contains("app-shell-pending")) return;
+  // shared/auth.js は常にアプリの shared/ 配下にあるため、ここからアプリルートを解決する。
+  // 教科ページのように階層が深いURLでも、ナビゲーション先がずれない。
+  const appRoot = new URL("../", import.meta.url);
   const path = window.location.pathname;
-  const nested = /\/(wood|learning)\//.test(path);
-  const base = nested ? "../" : "./";
   const active = path.includes("/wood/") ? "wood"
     : path.includes("/learning/") ? "learning"
     : /\/(employee_|admin_)/.test(path) ? "attendance"
     : "home";
-  mountAppShell({ active, links: [
-    { id: "home", label: "ホーム", href: base + "home.html" },
-    { id: "attendance", label: "出勤", href: base + "employee_home.html" },
-    { id: "learning", label: "学習", href: base + "learning/index.html" },
-    { id: "wood", label: "木材", href: base + "wood/index.html" }
-  ] });
+  const links = [
+    { id: "home", label: "ホーム", icon: "home", href: new URL("home.html", appRoot).href },
+    { id: "attendance", label: "出勤", icon: "attendance", href: new URL("employee_home.html", appRoot).href },
+    { id: "learning", label: "学習", icon: "learning", href: new URL("learning/index.html", appRoot).href },
+    { id: "wood", label: "木材", icon: "wood", href: new URL("wood/index.html", appRoot).href }
+  ];
+  mountAppShell({ active, links, homeHref: new URL("home.html", appRoot).href, logoutUrl: new URL("index.html", appRoot).href });
 }
 
 /**
