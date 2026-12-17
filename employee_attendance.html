@@ -45,7 +45,6 @@
 <script type="module">
   import {
     doc,
-    getDoc,
     setDoc,
     serverTimestamp
   } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
@@ -55,6 +54,14 @@
   import { auth, db } from "./shared/firebase.js";
   import { getUserProfile } from "./shared/auth.js";
   import { mountAppShell } from "./shared/app-shell.js?v=20261120-10";
+
+  // ヘッダーとナビゲーションは認証後のデータ取得を待たずに配置する。
+  mountAppShell({ active: "attendance", links: [
+    { id: "home", label: "ホーム", href: "./home.html" },
+    { id: "attendance", label: "出勤", href: "./employee_home.html" },
+    { id: "learning", label: "学習", href: "./learning/index.html" },
+    { id: "wood", label: "木材", href: "./wood/index.html" }
+  ] });
 
   let currentUserId = null;
   let attendanceSaving = false;
@@ -73,37 +80,8 @@
       window.location.replace("./index.html");
       return;
     }
-    mountAppShell({ active: "attendance", profile, homeHref: "./home.html", logoutUrl: "./index.html", links: [
-      { id: "home", label: "ホーム", href: "./home.html" },
-      { id: "attendance", label: "出勤", href: "./employee_home.html" },
-      { id: "learning", label: "学習", href: "./learning/index.html" },
-      { id: "wood", label: "木材", href: "./wood/index.html" }
-    ] });
-
     document.getElementById("statusMessage").textContent =
-      `${user.email} さんとしてログイン中`;
-
-    try {
-      const userDoc = await getDoc(
-        doc(db, "students", user.uid)
-      );
-
-      if (!userDoc.exists()) {
-        document.getElementById("statusMessage").textContent =
-          "ユーザー情報が見つかりません。";
-        return;
-      }
-
-      const data = userDoc.data();
-
-      // 共通ホームへ戻る導線は共通ナビゲーションで提供します。
-
-    } catch (error) {
-      console.error("ユーザー情報取得エラー:", error);
-
-      document.getElementById("statusMessage").textContent =
-        "ユーザー情報を取得できませんでした。";
-    }
+      `${profile.name || user.email} さんとしてログイン中`;
   });
 
   // 出勤・退勤保存

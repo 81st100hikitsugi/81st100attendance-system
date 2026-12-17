@@ -58,6 +58,14 @@
   import { getUserProfile } from "./shared/auth.js";
   import { mountAppShell } from "./shared/app-shell.js?v=20261120-10";
 
+  // ヘッダーとナビゲーションは認証後のデータ取得を待たずに配置する。
+  mountAppShell({ active: "attendance", links: [
+    { id: "home", label: "ホーム", href: "./home.html" },
+    { id: "attendance", label: "出勤", href: "./employee_home.html" },
+    { id: "learning", label: "学習", href: "./learning/index.html" },
+    { id: "wood", label: "木材", href: "./wood/index.html" }
+  ] });
+
   let currentUserId = null;
 
   // ログイン確認＋名前取得
@@ -74,25 +82,9 @@
       window.location.replace("./index.html");
       return;
     }
-    mountAppShell({ active: "attendance", profile, homeHref: "./home.html", logoutUrl: "./index.html", links: [
-      { id: "home", label: "ホーム", href: "./home.html" },
-      { id: "attendance", label: "出勤", href: "./employee_home.html" },
-      { id: "learning", label: "学習", href: "./learning/index.html" },
-      { id: "wood", label: "木材", href: "./wood/index.html" }
-    ] });
-
-    // Firestore から名前を取得
-    const userDoc = await getDoc(doc(db, "students", user.uid));
-
-    if (userDoc.exists()) {
-      const data = userDoc.data();
-      document.getElementById("userName").textContent = `ようこそ、${data.name} さん`;
-      document.getElementById("statusMessage").textContent = `${data.name} さんの履歴`;
-    } else {
-      // 生徒として登録されていない場合はメールを表示
-      document.getElementById("userName").textContent = `ようこそ、${user.email} さん`;
-      document.getElementById("statusMessage").textContent = `${user.email} さんの履歴`;
-    }
+    const displayName = profile.name || user.email;
+    document.getElementById("userName").textContent = `ようこそ、${displayName} さん`;
+    document.getElementById("statusMessage").textContent = `${displayName} さんの履歴`;
 
     loadHistory();
   });
