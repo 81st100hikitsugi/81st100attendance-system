@@ -414,3 +414,23 @@ body:has(.app-shell) .app-page-header .app-page-back-link:focus-visible {
   outline: 2px solid #fff !important;
   outline-offset: 2px !important;
 }
+
+
+/* 認証確認中もヘッダー領域を先に確保し、共通シェル挿入時の画面ジャンプを防ぐ */
+body.app-shell-pending {
+  padding-top: 64px !important;
+}
+body.app-shell-pending::before {
+  content: "";
+  position: fixed;
+  z-index: 39;
+  inset: 0 0 auto;
+  height: 64px;
+  background: #2878c8;
+  border-bottom: 1px solid #205f9f;
+  box-shadow: 0 2px 8px rgba(23, 54, 93, .16);
+}
+@media (max-width: 600px) {
+  body.app-shell-pending { padding-top: 58px !important; }
+  body.app-shell-pending::before { height: 58px; }
+}

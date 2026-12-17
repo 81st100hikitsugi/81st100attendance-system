@@ -39,6 +39,22 @@ export function mountAppShell({
   homeHref = "../home.html",
   logoutUrl = "../index.html"
 } = {}) {
+  const existingShell = root.querySelector(".app-shell");
+  if (existingShell) {
+    const nav = existingShell.querySelector(".app-bottom-nav");
+    if (nav) {
+      nav.querySelectorAll(".app-nav-link").forEach((link, index) => {
+        const item = links[index];
+        const isActive = Boolean(item && item.id === active);
+        link.classList.toggle("is-active", isActive);
+        if (isActive) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
+    }
+    document.body.classList.remove("app-shell-pending");
+    document.body.classList.add("app-shell-ready");
+    return existingShell;
+  }
   const shell = document.createElement("div");
   shell.className = "app-shell";
 
@@ -106,6 +122,7 @@ export function mountAppShell({
 
   shell.append(nav);
   root.prepend(shell);
+  document.body.classList.remove("app-shell-pending");
   document.body.classList.add("app-shell-ready");
   return shell;
 }
