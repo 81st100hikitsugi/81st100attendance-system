@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2878c8">
+<title>iPad PWA 読み込み診断</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px 16px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f3f5f8;color:#202833}
+main{max-width:620px;margin:24px auto;padding:22px;background:#fff;border:1px solid #e1e6ed;border-radius:14px}
+h1{font-size:1.35rem;margin:0 0 14px}p,li{line-height:1.7}.notice{padding:12px;border-radius:8px;background:#fff7e6;color:#7b4b00}
+button{width:100%;padding:13px;margin:8px 0;border:0;border-radius:9px;background:#2878c8;color:white;font:inherit;font-weight:700}
+button.secondary{background:#e8edf3;color:#263445}small{color:#667085}
+</style>
+</head>
+<body>
+<main>
+<h1>iPad PWA 読み込み診断</h1>
+<p>このページは、iPadのPWAで読み込みが止まる原因を調べるための一時的な検証用です。</p>
+<div class="notice">
+<strong>検証内容</strong><br>
+FirestoreのIndexedDB永続化だけを一時的にスキップします。ログイン方法やデータベース上のデータ、編集機能は変更しません。オフライン用の保存キャッシュは、この検証中は利用しません。
+</div>
+<button id="start">検証モードを有効にしてホームへ</button>
+<button id="stop" class="secondary">検証モードを解除してホームへ</button>
+<p><small>有効化後は、ホーム画面のPWAアイコンから開いてください。解除ボタンは通常動作に戻すためのものです。</small></p>
+</main>
+<script>
+const key="ipadPwaSkipFirestorePersistenceTest";
+document.getElementById("start").addEventListener("click",()=>{
+  try{localStorage.setItem(key,"1");location.replace("./home.html");}
+  catch(e){alert("端末の設定を保存できませんでした。通常モードのままです。");}
+});
+document.getElementById("stop").addEventListener("click",()=>{
+  try{localStorage.removeItem(key);location.replace("./home.html");}
+  catch(e){alert("端末の設定を変更できませんでした。");}
+});
+</script>
+</body>
+</html>
