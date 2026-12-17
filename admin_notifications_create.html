@@ -2,28 +2,34 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="./shared/app-shell.css?v=20261120-11">
 <title>通知作成 - 管理者</title>
 <style>
-  body { font-family: sans-serif; background:#f5f5f5; padding:20px; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font-family: sans-serif; background:#f5f5f5; padding:12px; }
   .container {
-    max-width: 500px;
-    margin: 40px auto;
+    width: min(500px, 100%);
+    margin: clamp(16px, 4vh, 32px) auto 28px;
     background: white;
-    padding: 20px;
+    padding: clamp(14px, 4vw, 20px);
     border-radius: 10px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.1);
   }
   h2 { text-align:center; }
   label { display:block; margin-top: 10px; }
   input, textarea, select {
-    width: 100%;
-    padding: 8px;
-    margin-top: 5px;
-    border-radius: 6px;
-    border: 1px solid #ccc;
+    display:block;
+    width:100%;
+    min-width:0;
+    padding:8px;
+    margin-top:5px;
+    border-radius:6px;
+    border:1px solid #ccc;
+    font:inherit;
   }
-  textarea { height: 120px; }
+  textarea { height:120px; resize:vertical; }
+  #statusMessage { overflow-wrap:anywhere; }
   .button {
     display:block;
     padding:12px;
@@ -36,6 +42,12 @@
   }
   #sendBtn { background:#4caf50; }
   
+  @media (max-width: 480px) {
+    body { padding:10px; }
+    .container { margin:12px auto 22px; padding:15px; border-radius:9px; }
+    h2 { font-size:1.25rem; }
+    .button, a.button { width:100%; box-sizing:border-box; }
+  }
 </style>
 <meta name="robots" content="noindex, nofollow">
 <meta name="robots" content="noindex, nofollow">

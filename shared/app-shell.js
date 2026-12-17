@@ -31,65 +31,6 @@ const NAV_ICON_FILES = {
 };
 const NAV_ICON_BASE = new URL("../assets/icons/", import.meta.url);
 
-const warmedNavigationTargets = new Set();
-const warmedModuleTargets = new Set();
-
-function warmModule(url) {
-  if (warmedModuleTargets.has(url) || !/^https:\/\//.test(url)) return;
-  warmedModuleTargets.add(url);
-  const preload = document.createElement("link");
-  preload.rel = "modulepreload";
-  preload.href = url;
-  preload.crossOrigin = "anonymous";
-  document.head.append(preload);
-}
-
-function warmNavigationTarget(href) {
-  if (!navigator.onLine) return;
-  const target = new URL(href, location.href);
-  if (target.origin !== location.origin || warmedNavigationTargets.has(target.href)) return;
-  warmedNavigationTargets.add(target.href);
-
-  // ナビゲーション先のHTMLを先に取得し、ページ固有のCSSとJSモジュールも温めておく。
-  // Service Workerのキャッシュがあれば即時に返るため、通常の画面遷移は待たせない。
-  fetch(target.href, { credentials: "same-origin", cache: "force-cache" })
-    .then(response => response.ok ? response.text() : "")
-    .then(html => {
-      if (!html) return;
-      const parsed = new DOMParser().parseFromString(html, "text/html");
-      parsed.querySelectorAll('script[type="module"][src]').forEach(script => {
-        warmModule(new URL(script.getAttribute("src"), target).href);
-      });
-      parsed.querySelectorAll('script[type="module"]:not([src])').forEach(script => {
-        const imports = script.textContent.matchAll(/\bfrom\s*["']([^"']+)["']|\bimport\s*["']([^"']+)["']/g);
-        for (const match of imports) {
-          const specifier = match[1] || match[2];
-          try { warmModule(new URL(specifier, target).href); } catch {}
-        }
-      });
-      parsed.querySelectorAll('link[rel="stylesheet"][href]').forEach(style => {
-        const url = new URL(style.getAttribute("href"), target).href;
-        if (url.startsWith(location.origin)) {
-          const preload = document.createElement("link");
-          preload.rel = "prefetch";
-          preload.as = "style";
-          preload.href = url;
-          document.head.append(preload);
-        }
-      });
-    })
-    .catch(() => {});
-}
-
-function prepareNavigationLink(link) {
-  if (link.dataset.appPrefetchBound === "true") return;
-  link.dataset.appPrefetchBound = "true";
-  const warm = () => warmNavigationTarget(link.href);
-  link.addEventListener("pointerenter", warm, { passive: true });
-  link.addEventListener("focus", warm, { passive: true });
-  link.addEventListener("touchstart", warm, { passive: true, once: true });
-}
-
 export function mountAppShell({
   active = "",
   profile = {},
@@ -136,7 +77,7 @@ export function mountAppShell({
           link.append(label);
         }
         label.textContent = item.label;
-        prepareNavigationLink(link);
+
       });
       nav.querySelectorAll(".app-nav-link").forEach((link, index) => {
         if (index >= links.length) link.remove();
@@ -209,7 +150,7 @@ export function mountAppShell({
     link.className = item.id === active ? "app-nav-link is-active" : "app-nav-link";
     if (item.id === active) link.setAttribute("aria-current", "page");
     nav.append(link);
-    prepareNavigationLink(link);
+
   }
 
   shell.append(nav);

@@ -167,7 +167,7 @@
   font-weight: 750;
 }
 
-body:has(.app-shell) {
+body:is(.app-shell-pending, .app-shell-ready) {
   margin: 0;
   padding-bottom: calc(82px + env(safe-area-inset-bottom));
   background: var(--app-bg);
