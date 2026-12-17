@@ -18,7 +18,7 @@
   }
   h2 { text-align:center; }
   .table-wrap { width:100%; overflow-x:auto; }
-  table { width:100%; min-width:650px; border-collapse:collapse; margin-top:15px; }
+  table { width:100%; min-width:650px; table-layout:fixed; border-collapse:collapse; margin-top:15px; }
   th, td { border:1px solid #ddd; padding:9px; text-align:center; overflow-wrap:anywhere; }
   th { background:#f0f0f0; }
   #statusMessage { min-height:1.5em; text-align:center; color:#555; }
@@ -36,6 +36,7 @@
   <p id="statusMessage" role="status">読み込み中...</p>
   <div class="table-wrap">
     <table>
+      <colgroup><col style="width:22%"><col style="width:22%"><col style="width:16%"><col style="width:40%"></colgroup>
       <thead>
         <tr><th>ユーザーID</th><th>名前</th><th>状態</th><th>日時・シフト</th></tr>
       </thead>
