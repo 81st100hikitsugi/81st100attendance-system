@@ -123,6 +123,14 @@
       }
     }
 
+    // Firestoreに保存済みの結果があれば先に描画し、サーバーの最新結果で後から更新する。
+    async function readDocsProgressively(ref, renderSnapshot) {
+      const cached = await getDocsFromCache(ref).catch(() => null);
+      if (cached) renderSnapshot(cached);
+      const latest = await readDocs(ref);
+      renderSnapshot(latest);
+    }
+
     function dateKeyOf(value) {
       if (!value) return "";
       const date = typeof value.toDate === "function" ? value.toDate() : new Date(value);
@@ -156,15 +164,17 @@
     async function loadWorkPlans() {
       const target = byId("workPlans");
       try {
-        const snapshot = await readDocs(collection(db, "dailyWorkPlans"));
-        const plans = snapshot.docs.map((entry) => entry.data()).filter((plan) => dateKeyOf(plan.date) === dateKey)
-          .sort((a, b) => String(a.startTime || "").localeCompare(String(b.startTime || "")));
-        target.replaceChildren();
-        if (!plans.length) return showEmpty(target, "今日の全体作業内容はまだ登録されていません。");
-        for (const plan of plans) {
-          const time = [plan.startTime, plan.endTime].filter(Boolean).join("〜");
-          addItem(target, plan.title || "作業予定", [time, plan.description].filter(Boolean).join(" / "));
-        }
+        const ref = collection(db, "dailyWorkPlans");
+        await readDocsProgressively(ref, (snapshot) => {
+          const plans = snapshot.docs.map((entry) => entry.data()).filter((plan) => dateKeyOf(plan.date) === dateKey)
+            .sort((a, b) => String(a.startTime || "").localeCompare(String(b.startTime || "")));
+          target.replaceChildren();
+          if (!plans.length) return showEmpty(target, "今日の全体作業内容はまだ登録されていません。");
+          for (const plan of plans) {
+            const time = [plan.startTime, plan.endTime].filter(Boolean).join("〜");
+            addItem(target, plan.title || "作業予定", [time, plan.description].filter(Boolean).join(" / "));
+          }
+        });
       } catch (error) {
         console.error("全体作業内容の読み込みに失敗しました:", error);
         showEmpty(target, "作業内容を読み込めませんでした。");
@@ -176,13 +186,15 @@
       try {
         const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
         const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-        const snapshot = await readDocs(query(collection(db, "attendanceItems"), where("userId", "==", uid)));
-        const shifts = snapshot.docs.map((entry) => entry.data())
-          .filter((item) => item.userId === uid && item.state === "出勤予定" && dateKeyOf(item.date) === dateKey)
-          .sort((a, b) => String(a.shift || "").localeCompare(String(b.shift || "")));
-        target.replaceChildren();
-        if (!shifts.length) return showEmpty(target, "今日はシフトが登録されていません。");
-        for (const shift of shifts) addItem(target, shift.shift || "時間帯未設定", shift.notes || "");
+        const ref = query(collection(db, "attendanceItems"), where("userId", "==", uid));
+        await readDocsProgressively(ref, (snapshot) => {
+          const shifts = snapshot.docs.map((entry) => entry.data())
+            .filter((item) => item.userId === uid && item.state === "出勤予定" && dateKeyOf(item.date) === dateKey)
+            .sort((a, b) => String(a.shift || "").localeCompare(String(b.shift || "")));
+          target.replaceChildren();
+          if (!shifts.length) return showEmpty(target, "今日はシフトが登録されていません。");
+          for (const shift of shifts) addItem(target, shift.shift || "時間帯未設定", shift.notes || "");
+        });
       } catch (error) {
         console.error("本日のシフト読み込みに失敗しました:", error);
         showEmpty(target, "シフトを読み込めませんでした。");
@@ -192,15 +204,17 @@
     async function loadReservedWood(uid) {
       const target = byId("reservedWood");
       try {
-        const snapshot = await readDocs(query(collection(db, "woodItems"), where("reservedBy", "==", uid)));
-        const reserved = snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }));
-        target.replaceChildren();
-        if (!reserved.length) return showEmpty(target, "現在予約中の木材はありません。");
-        for (const item of reserved) {
-          const label = item.name || item.material || item.itemName || ("木材 #" + item.id.slice(0, 6));
-          const detail = [item.process, item.progress, item.notes].filter(Boolean).join(" / ");
-          addItem(target, label, detail);
-        }
+        const ref = query(collection(db, "woodItems"), where("reservedBy", "==", uid));
+        await readDocsProgressively(ref, (snapshot) => {
+          const reserved = snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }));
+          target.replaceChildren();
+          if (!reserved.length) return showEmpty(target, "現在予約中の木材はありません。");
+          for (const item of reserved) {
+            const label = item.name || item.material || item.itemName || ("木材 #" + item.id.slice(0, 6));
+            const detail = [item.process, item.progress, item.notes].filter(Boolean).join(" / ");
+            addItem(target, label, detail);
+          }
+        });
       } catch (error) {
         console.error("予約中の木材の読み込みに失敗しました:", error);
         showEmpty(target, "予約中の木材を読み込めませんでした。");
