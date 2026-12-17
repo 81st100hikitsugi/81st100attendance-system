@@ -31,6 +31,63 @@ const NAV_ICON_FILES = {
 };
 const NAV_ICON_BASE = new URL("../assets/icons/", import.meta.url);
 
+const warmedNavigationTargets = new Set();
+const warmedModuleTargets = new Set();
+
+function warmModule(url) {
+  if (warmedModuleTargets.has(url) || !url.startsWith(location.origin)) return;
+  warmedModuleTargets.add(url);
+  const preload = document.createElement("link");
+  preload.rel = "modulepreload";
+  preload.href = url;
+  preload.crossOrigin = "anonymous";
+  document.head.append(preload);
+}
+
+function warmNavigationTarget(href) {
+  if (!navigator.onLine) return;
+  const target = new URL(href, location.href);
+  if (target.origin !== location.origin || warmedNavigationTargets.has(target.href)) return;
+  warmedNavigationTargets.add(target.href);
+
+  // ナビゲーション先のHTMLを先に取得し、ページ固有のCSSとJSモジュールも温めておく。
+  // Service Workerのキャッシュがあれば即時に返るため、通常の画面遷移は待たせない。
+  fetch(target.href, { credentials: "same-origin", cache: "force-cache" })
+    .then(response => response.ok ? response.text() : "")
+    .then(html => {
+      if (!html) return;
+      const parsed = new DOMParser().parseFromString(html, "text/html");
+      parsed.querySelectorAll('script[type="module"][src]').forEach(script => {
+        warmModule(new URL(script.getAttribute("src"), target).href);
+      });
+      parsed.querySelectorAll('script[type="module"]:not([src])').forEach(script => {
+        const imports = script.textContent.matchAll(/\\bfrom\\s*["']([^"']+)["']|\\bimport\\s*["']([^"']+)["']/g);
+        for (const match of imports) {
+          const specifier = match[1] || match[2];
+          try { warmModule(new URL(specifier, target).href); } catch {}
+        }
+      });
+      parsed.querySelectorAll('link[rel="stylesheet"][href]').forEach(style => {
+        const url = new URL(style.getAttribute("href"), target).href;
+        if (url.startsWith(location.origin)) {
+          const preload = document.createElement("link");
+          preload.rel = "prefetch";
+          preload.as = "style";
+          preload.href = url;
+          document.head.append(preload);
+        }
+      });
+    })
+    .catch(() => {});
+}
+
+function prepareNavigationLink(link) {
+  const warm = () => warmNavigationTarget(link.href);
+  link.addEventListener("pointerenter", warm, { passive: true });
+  link.addEventListener("focus", warm, { passive: true });
+  link.addEventListener("touchstart", warm, { passive: true, once: true });
+}
+
 export function mountAppShell({
   active = "",
   profile = {},
@@ -43,12 +100,45 @@ export function mountAppShell({
   if (existingShell) {
     const nav = existingShell.querySelector(".app-bottom-nav");
     if (nav) {
-      nav.querySelectorAll(".app-nav-link").forEach((link, index) => {
-        const item = links[index];
-        const isActive = Boolean(item && item.id === active);
-        link.classList.toggle("is-active", isActive);
-        if (isActive) link.setAttribute("aria-current", "page");
+      links.forEach((item, index) => {
+        let link = nav.querySelectorAll(".app-nav-link")[index];
+        if (!link) {
+          link = document.createElement("a");
+          link.className = "app-nav-link";
+          nav.append(link);
+    prepareNavigationLink(link);
+        }
+        link.href = item.href;
+        link.classList.toggle("is-active", item.id === active);
+        if (item.id === active) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
+
+        let icon = link.querySelector(".app-nav-icon");
+        if (!icon) {
+          icon = document.createElement("img");
+          icon.className = "app-nav-icon";
+          icon.alt = "";
+          icon.setAttribute("aria-hidden", "true");
+          link.prepend(icon);
+        }
+        const iconKey = item.icon || item.id;
+        const iconFile = NAV_ICON_FILES[iconKey];
+        if (iconFile) {
+          const iconUrl = new URL(iconFile, NAV_ICON_BASE);
+          if (iconKey === "wood") iconUrl.searchParams.set("v", "20261122-10");
+          icon.src = iconUrl.href;
+        }
+        let label = link.querySelector(".app-nav-label");
+        if (!label) {
+          label = document.createElement("span");
+          label.className = "app-nav-label";
+          link.append(label);
+        }
+        label.textContent = item.label;
+        prepareNavigationLink(link);
+      });
+      nav.querySelectorAll(".app-nav-link").forEach((link, index) => {
+        if (index >= links.length) link.remove();
       });
     }
     document.body.classList.remove("app-shell-pending");
