@@ -35,7 +35,7 @@ const warmedNavigationTargets = new Set();
 const warmedModuleTargets = new Set();
 
 function warmModule(url) {
-  if (warmedModuleTargets.has(url) || !(url.startsWith(location.origin + "/") || url.startsWith("https://"))) return;
+  if (warmedModuleTargets.has(url) || !/^https:\/\//.test(url)) return;
   warmedModuleTargets.add(url);
   const preload = document.createElement("link");
   preload.rel = "modulepreload";
