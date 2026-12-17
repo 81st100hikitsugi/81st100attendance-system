@@ -136,29 +136,63 @@ async function load(){
 }
 function selectedValues(id){const el=$(id);return el.matches("select")?[...el.selectedOptions].map(o=>o.value):[...el.querySelectorAll('input[type="checkbox"]:checked')].map(o=>o.value)}
 function render(){
- const f=activeFilters, body=$("groupRows");body.replaceChildren();
- const visibleGroups=groups,visibleItems=items;
- let list=visibleGroups.filter(g=>{
-  const its=visibleItems.filter(i=>i.groupId===g.id), name=text(g.name).toLocaleLowerCase();
-  if(f.name&&!f.name.toLocaleLowerCase().split(/[\s　]+/).filter(Boolean).some(word=>name.includes(word)))return false;
-  const hasLength=g.length!==null&&g.length!==undefined&&g.length!=="";const length=Number(g.length);if(f.lengthMode==="tolerance"&&f.target!==""){if(!hasLength||!Number.isFinite(length)||Math.abs(length-Number(f.target))>Number(f.tolerance||0))return false}else if(f.lengthMode==="range"&&((f.min!==""&&(!hasLength||!Number.isFinite(length)||length<Number(f.min)))||(f.max!==""&&(!hasLength||!Number.isFinite(length)||length>Number(f.max)))))return false;
-  if(f.process.length&&!its.some(i=>f.process.includes(i.process)))return false;
-  if(f.progress.length&&!its.some(i=>f.progress.includes(i.progress||"なし")))return false;
-  if(f.assignees.length&&!its.some(i=>f.assignees.includes(assigneeOf(i))))return false;
-  const notes=its.some(i=>text(i.notes).trim())||text(g.notes).trim();if(f.notes==="has"&&!notes)return false;if(f.notes==="none"&&notes)return false;
-  const allChecked=its.length>0&&its.every(i=>i.check===true);if(f.check==="yes"&&!allChecked)return false;if(f.check==="no"&&allChecked)return false;
-  return true;
- });
- if(f.sort)list.sort((a,b)=>((visibleItems.filter(i=>i.groupId===a.id).length)-(visibleItems.filter(i=>i.groupId===b.id).length))*(f.sort==="asc"?1:-1));
+ const f=activeFilters, body=$("groupRows");
+ body.replaceChildren();
+
+ // 木材をグループごとに一度だけまとめ、絞り込み・並び替え・行描画で再利用する。
+ // 旧処理は各グループごとに全個別木材を繰り返し検索していたため、
+ // データ件数が増えるほど処理量が大きくなっていた。
+ const itemsByGroup=new Map();
+ for(const item of items){
+  let bucket=itemsByGroup.get(item.groupId);
+  if(!bucket){bucket=[];itemsByGroup.set(item.groupId,bucket)}
+  bucket.push(item);
+ }
+ const nameWords=f.name?f.name.toLocaleLowerCase().split(/[\\s　]+/).filter(Boolean):[];
+ const min=f.min===""?null:Number(f.min),max=f.max===""?null:Number(f.max);
+ const target=f.target===""?null:Number(f.target),tolerance=Number(f.tolerance||0);
+ const list=[];
+ for(const g of groups){
+  const its=itemsByGroup.get(g.id)||[];
+  const name=text(g.name).toLocaleLowerCase();
+  if(nameWords.length&&!nameWords.some(word=>name.includes(word)))continue;
+  const hasLength=g.length!==null&&g.length!==undefined&&g.length!=="";
+  const length=Number(g.length);
+  if(f.lengthMode==="tolerance"&&target!==null){
+   if(!hasLength||!Number.isFinite(length)||Math.abs(length-target)>tolerance)continue;
+  }else if(f.lengthMode==="range"&&(
+   (min!==null&&(!hasLength||!Number.isFinite(length)||length<min))||
+   (max!==null&&(!hasLength||!Number.isFinite(length)||length>max))
+  ))continue;
+  if(f.process.length&&!its.some(i=>f.process.includes(i.process)))continue;
+  if(f.progress.length&&!its.some(i=>f.progress.includes(i.progress||"なし")))continue;
+  if(f.assignees.length&&!its.some(i=>f.assignees.includes(assigneeOf(i))))continue;
+  const hasNotes=its.some(i=>text(i.notes).trim())||!!text(g.notes).trim();
+  if(f.notes==="has"&&!hasNotes)continue;
+  if(f.notes==="none"&&hasNotes)continue;
+  const allChecked=its.length>0&&its.every(i=>i.check===true);
+  if(f.check==="yes"&&!allChecked)continue;
+  if(f.check==="no"&&allChecked)continue;
+  list.push({group:g,items:its,count:its.length});
+ }
+ if(f.sort)list.sort((a,b)=>(a.count-b.count)*(f.sort==="asc"?1:-1));
  $("resultCount").textContent=list.length+" 件";
- if(!list.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.className="empty";td.textContent="条件に一致する木材はありません。";tr.append(td);body.append(tr);return}
- for(const g of list){
-  const its=visibleItems.filter(i=>i.groupId===g.id);
+ if(!list.length){
+  const tr=document.createElement("tr"),td=document.createElement("td");
+  td.colSpan=9;td.className="empty";td.textContent="条件に一致する木材はありません。";
+  tr.append(td);body.append(tr);return;
+ }
+ const fragment=document.createDocumentFragment();
+ for(const entry of list){
+  const g=entry.group,its=entry.items;
   const tr=document.createElement("tr");
-  const name=document.createElement("td"),nameWrap=document.createElement("div"),link=document.createElement("a");nameWrap.className="name-cell";link.className="group-link";link.textContent=g.name||"名称未設定";link.href="./detail.html?id="+encodeURIComponent(g.id);nameWrap.append(link);
+  const name=document.createElement("td"),nameWrap=document.createElement("div"),link=document.createElement("a");
+  nameWrap.className="name-cell";link.className="group-link";link.textContent=g.name||"名称未設定";
+  link.href="./detail.html?id="+encodeURIComponent(g.id);nameWrap.append(link);
   const representative=representativeItem(its);
-  const vals=[g.length??"—",its.length,representative?.process||"未着手",representative?.progress||"—",representative?assigneeOf(representative)||"—":"—",its.length>0&&its.every(i=>i.check===true)?"✓":"—",g.notes||""];
-  tr.append(name);for(const value of vals){const td=document.createElement("td");td.textContent=text(value);tr.append(td)}
+  const vals=[g.length??"—",entry.count,representative?.process||"未着手",representative?.progress||"—",representative?assigneeOf(representative)||"—":"—",entry.count>0&&its.every(i=>i.check===true)?"✓":"—",g.notes||""];
+  name.append(nameWrap);tr.append(name);
+  for(const value of vals){const td=document.createElement("td");td.textContent=text(value);tr.append(td)}
   const actionCell=document.createElement("td");
   if(isAdmin){
    const wrap=document.createElement("div"),trigger=document.createElement("button"),menu=document.createElement("div");
@@ -166,11 +200,20 @@ function render(){
    menu.className="row-menu-panel";menu.hidden=true;
    const edit=document.createElement("button");edit.type="button";edit.textContent="編集";edit.disabled=!online;edit.addEventListener("click",()=>{closeHeaderMenus();editGroup(g)});
    const remove=document.createElement("button");remove.type="button";remove.className="danger";remove.textContent="削除";remove.disabled=!online;remove.addEventListener("click",()=>{closeHeaderMenus();removeGroup(g)});
-   menu.append(edit,remove);menu._rowMenuHome=wrap;trigger.addEventListener("click",event=>{event.stopPropagation();const wasOpen=!menu.hidden;closeHeaderMenus();if(wasOpen)return;menu.hidden=false;document.body.append(menu);menu.style.position="fixed";menu.style.right="auto";menu.style.width="max-content";menu.style.maxWidth="calc(100vw - 16px)";menu.style.zIndex="2000";const rect=trigger.getBoundingClientRect(),menuRect=menu.getBoundingClientRect(),width=menuRect.width||140,height=menuRect.height||80;menu.style.left=Math.max(8,Math.min(rect.right-width,window.innerWidth-width-8))+"px";menu.style.top=rect.bottom+height+8<=window.innerHeight?rect.bottom+4+"px":Math.max(8,rect.top-height-4)+"px";trigger.setAttribute("aria-expanded","true")});wrap.append(trigger,menu);actionCell.append(wrap);
+   menu.append(edit,remove);menu._rowMenuHome=wrap;
+   trigger.addEventListener("click",event=>{
+    event.stopPropagation();const wasOpen=!menu.hidden;closeHeaderMenus();if(wasOpen)return;
+    menu.hidden=false;document.body.append(menu);menu.style.position="fixed";menu.style.right="auto";menu.style.width="max-content";menu.style.maxWidth="calc(100vw - 16px)";menu.style.zIndex="2000";
+    const rect=trigger.getBoundingClientRect(),menuRect=menu.getBoundingClientRect(),width=menuRect.width||140,height=menuRect.height||80;
+    menu.style.left=Math.max(8,Math.min(rect.right-width,window.innerWidth-width-8))+"px";
+    menu.style.top=rect.bottom+height+8<=window.innerHeight?rect.bottom+4+"px":Math.max(8,rect.top-height-4)+"px";
+    trigger.setAttribute("aria-expanded","true");
+   });
+   wrap.append(trigger,menu);actionCell.append(wrap);
   }
-  name.append(nameWrap);tr.append(actionCell);
-  body.append(tr);
+  tr.append(actionCell);fragment.append(tr);
  }
+ body.append(fragment);
 }
 function apply(){applyHeaderFilters()}
 function clear(){for(const id of ["nameFilter","lengthMin","lengthMax","lengthTarget","quantitySort","notesFilter"])$(id).value="";$("lengthMode").value="range";$("lengthTolerance").value="0";for(const id of ["processFilter","progressFilter","assigneeFilter"])for(const o of $(id).options)o.selected=false;activeFilters={name:"",lengthMode:"range",min:"",max:"",target:"",tolerance:"0",sort:"",process:[],progress:[],assignees:[],notes:""};sessionStorage.removeItem("woodListFilters");toggleLengthMode();activeFilters.check="";syncHeaderControls();render()}
