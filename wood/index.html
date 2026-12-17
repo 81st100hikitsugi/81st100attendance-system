@@ -122,7 +122,15 @@ async function readDocs(ref){try{return await getDocs(ref)}catch(error){if(!navi
 async function load(){
  status("データを読み込んでいます...");
  await persistenceReady;
- const [g,i]=await Promise.all([readDocs(collection(db,"woodGroups")),readDocs(collection(db,"woodItems"))]);
+ const groupRef=collection(db,"woodGroups"),itemRef=collection(db,"woodItems");
+ const cached=await Promise.all([getDocsFromCache(groupRef).catch(()=>null),getDocsFromCache(itemRef).catch(()=>null)]);
+ if(cached[0]||cached[1]){
+  if(cached[0])groups=cached[0].docs.map(d=>({id:d.id,...d.data()}));
+  if(cached[1])items=cached[1].docs.map(d=>({id:d.id,...d.data()}));
+  refreshAssigneeOptions();restoreFilters();if(!Object.keys(activeFilters).length)clear();else render();
+  status("保存済みデータを表示しています。最新情報を確認中...");
+ }
+ const [g,i]=await Promise.all([readDocs(groupRef),readDocs(itemRef)]);
  groups=g.docs.map(d=>({id:d.id,...d.data()}));items=i.docs.map(d=>({id:d.id,...d.data()}));
  refreshAssigneeOptions();restoreFilters();if(!Object.keys(activeFilters).length)clear();else render();if(!online)status("オフライン中のため閲覧のみ利用できます。");else status("読み込み完了");
 }
