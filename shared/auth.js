@@ -38,12 +38,25 @@ function mountShellBeforeAuthentication() {
  * roleは業務上の役職、isAdminはシステム管理者権限として独立させる。
  * isAdminがtrueのときだけ管理者と判定し、role名から推測しない。
  */
-export function requireUser({ loginUrl = "../index.html", onReady, onError } = {}) {
+export function requireUser({ loginUrl = "../index.html", onUser, onReady, onError } = {}) {
   mountShellBeforeAuthentication();
   return onAuthStateChanged(auth, async (user) => {
     if (!user) {
       window.location.replace(loginUrl);
       return;
+    }
+
+    // 認証状態が復元された時点で、プロフィール取得を待たずに画面データの読み込みを開始できる。
+    // このコールバックは表示データ用に限定し、権限判定や編集UIの有効化には使わない。
+    if (onUser) {
+      try {
+        const pending = onUser({ user });
+        if (pending && typeof pending.catch === "function") {
+          pending.catch((error) => console.error("認証後の先行読み込みに失敗しました:", error));
+        }
+      } catch (error) {
+        console.error("認証後の先行読み込みに失敗しました:", error);
+      }
     }
 
     try {
