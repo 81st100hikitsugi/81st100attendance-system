@@ -184,7 +184,7 @@
   .densuke-table tbody tr.is-selected-row .cell:hover { background: #dceeff !important; }
 
   /* 共通CSSのボタン装飾を打ち消し、従来の○×表示に戻す */
-  body:has(.app-shell) .table-wrap .densuke-table button.cell {
+  body.app-shell-ready .table-wrap .densuke-table button.cell {
     display: block !important;
     width: 100% !important;
     min-width: 0 !important;
@@ -204,18 +204,18 @@
     transition: none !important;
     cursor: pointer;
   }
-  body:has(.app-shell) .table-wrap .densuke-table button.cell.is-scheduled {
+  body.app-shell-ready .table-wrap .densuke-table button.cell.is-scheduled {
     color: #16834a !important;
   }
-  body:has(.app-shell) .table-wrap .densuke-table button.cell.is-not-scheduled {
+  body.app-shell-ready .table-wrap .densuke-table button.cell.is-not-scheduled {
     color: #a0a8b2 !important;
   }
-  body:has(.app-shell) .table-wrap .densuke-table button.cell:hover {
+  body.app-shell-ready .table-wrap .densuke-table button.cell:hover {
     background: transparent !important;
   }
-  body:has(.app-shell) .table-wrap .densuke-table button.cell:focus-visible,
-  body:has(.app-shell) .table-wrap .densuke-table .date-cell:focus-visible,
-  body:has(.app-shell) .table-wrap .densuke-table .slot-cell:focus-visible {
+  body.app-shell-ready .table-wrap .densuke-table button.cell:focus-visible,
+  body.app-shell-ready .table-wrap .densuke-table .date-cell:focus-visible,
+  body.app-shell-ready .table-wrap .densuke-table .slot-cell:focus-visible {
     outline: none !important;
     outline-offset: 0 !important;
   }
@@ -286,13 +286,13 @@
   }
 
   /* 共通デザインCSSのtable指定より、このページのシフト表を優先 */
-  body:has(.app-shell) .table-wrap .table-zoom-content {
+  body.app-shell-ready .table-wrap .table-zoom-content {
     display: block !important;
     width: max-content !important;
     min-width: 100% !important;
     visibility: visible !important;
   }
-  body:has(.app-shell) .table-wrap table.densuke-table {
+  body.app-shell-ready .table-wrap table.densuke-table {
     display: table !important;
     width: max-content !important;
     min-width: 100% !important;
@@ -302,8 +302,8 @@
     visibility: visible !important;
     color: #243447 !important;
   }
-  body:has(.app-shell) .table-wrap .densuke-table th,
-  body:has(.app-shell) .table-wrap .densuke-table td {
+  body.app-shell-ready .table-wrap .densuke-table th,
+  body.app-shell-ready .table-wrap .densuke-table td {
     display: table-cell !important;
     visibility: visible !important;
     opacity: 1 !important;
@@ -315,16 +315,16 @@
     vertical-align: middle !important;
     white-space: nowrap !important;
   }
-  body:has(.app-shell) .table-wrap .densuke-table thead { display: table-header-group !important; }
-  body:has(.app-shell) .table-wrap .densuke-table tbody { display: table-row-group !important; }
-  body:has(.app-shell) .table-wrap .densuke-table tr { display: table-row !important; }
+  body.app-shell-ready .table-wrap .densuke-table thead { display: table-header-group !important; }
+  body.app-shell-ready .table-wrap .densuke-table tbody { display: table-row-group !important; }
+  body.app-shell-ready .table-wrap .densuke-table tr { display: table-row !important; }
 
 </style>
 <meta name="robots" content="noindex, nofollow">
 <meta name="robots" content="noindex, nofollow">
 </head>
 
-<body>
+<body class="app-shell-pending">
 
 <div class="container">
 
