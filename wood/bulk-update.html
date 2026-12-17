@@ -37,7 +37,7 @@ main{width:min(1050px,calc(100% - 24px));margin:20px auto 90px}.panel{background
 import {doc,getDoc,updateDoc,writeBatch,collection,serverTimestamp,getDocs,query,where} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import {db,persistenceReady} from "../shared/firebase.js";
 import {requireUser} from "../shared/auth.js";
-import {mountAppShell} from "../shared/app-shell.js?v=20261203-1";
+import {mountAppShell} from "../shared/app-shell.js";
 const $=id=>document.getElementById(id),processes=["未着手","罫書き","切断","やすり","組立","完了"],progresses=["予約","中","終了"];
 let user=null,profile=null,scanner=null,scanning=false,online=navigator.onLine,scanned=new Map(),inflight=new Set(),groupCache=new Map();
 const status=(s,error=false)=>{$("status").textContent=s;$("status").style.color=error?"#b93838":"#526174"};

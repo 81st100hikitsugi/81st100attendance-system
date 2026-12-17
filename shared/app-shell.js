@@ -82,6 +82,8 @@ function warmNavigationTarget(href) {
 }
 
 function prepareNavigationLink(link) {
+  if (link.dataset.appPrefetchBound === "true") return;
+  link.dataset.appPrefetchBound = "true";
   const warm = () => warmNavigationTarget(link.href);
   link.addEventListener("pointerenter", warm, { passive: true });
   link.addEventListener("focus", warm, { passive: true });
