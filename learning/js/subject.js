@@ -9,7 +9,7 @@ import {
 const $ = id => document.getElementById(id);
 const subject = new URLSearchParams(location.search).get("subject") || "教科名";
 let infos = [], dictionary = [], isAdmin = false, editingId = null, savedDocumentHtml = "";
-let profileReady = false, dataInitialized = false;
+let dataInitialized = false;
 
 $("subjectTitle").textContent = subject;
 document.title = subject + " - 学習情報";
@@ -390,7 +390,6 @@ requireUser({
   onUser:() => { void load(); },
   onReady:({profile}) => {
     isAdmin = profile?.isAdmin === true;
-    profileReady = true;
     mountAppShell({active:"learning",profile,links,homeHref:"../../home.html",logoutUrl:"../../index.html"});
     $("addInfoButton").hidden = !isAdmin;
     $("documentAdminTools").hidden = !isAdmin;
