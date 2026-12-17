@@ -42,7 +42,7 @@
 <script type="module">
 import { db } from "./shared/firebase.js";
 import { requireAdmin } from "./shared/auth.js";
-import { mountAppShell } from "./shared/app-shell.js?v=20261120-10";
+import { mountAppShell } from "./shared/app-shell.js";
 import { collection, getDocs, getDocsFromCache } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
