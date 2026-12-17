@@ -171,6 +171,14 @@ function dateToKey(date) {
 // ログイン確認
 // ==================================
 
+// ヘッダーを認証・プロフィール取得より先に配置し、本文の位置を固定する。
+mountAppShell({ active: "attendance", links: [
+  { id: "home", label: "ホーム", href: "./home.html" },
+  { id: "attendance", label: "出勤", href: "./employee_home.html" },
+  { id: "learning", label: "学習", href: "./learning/index.html" },
+  { id: "wood", label: "木材", href: "./wood/index.html" }
+] });
+
 onAuthStateChanged(auth, async (user) => {
 
   if (!user) {
