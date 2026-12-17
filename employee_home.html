@@ -25,11 +25,12 @@
     .menu span { color: #667085; font-size: .88rem; }
     .admin-link[hidden] { display: none !important; }
     .error { padding: 14px; border-radius: 10px; background: #fff4e5; color: #8a4b08; }
+    body.attendance-home-pending main { visibility: hidden; }
     @media (max-width: 560px) { main { margin-top: 22px; } .menu { grid-template-columns: 1fr; } .menu a { min-height: 84px; } }
   </style>
 <meta name="robots" content="noindex, nofollow">
 </head>
-<body class="app-shell-pending">
+<body class="app-shell-pending attendance-home-pending">
   <main>
     <p class="lead">利用する機能を選択してください。</p>
     <nav class="menu" aria-label="出勤管理メニュー">
@@ -84,9 +85,11 @@
         if (profile.isAdmin === true) {
           document.getElementById("adminLink").hidden = false;
         }
+        document.body.classList.remove("attendance-home-pending");
         document.getElementById("statusMessage").textContent = "";
       },
       onError: (error) => {
+        document.body.classList.remove("attendance-home-pending");
         console.error("ユーザー情報の確認に失敗しました:", error);
         document.getElementById("statusMessage").textContent =
           "ユーザー情報を確認できませんでした。管理者にお問い合わせください。";
