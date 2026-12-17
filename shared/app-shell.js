@@ -35,7 +35,7 @@ const warmedNavigationTargets = new Set();
 const warmedModuleTargets = new Set();
 
 function warmModule(url) {
-  if (warmedModuleTargets.has(url) || !url.startsWith(location.origin)) return;
+  if (warmedModuleTargets.has(url) || !/^https:\/\//.test(url)) return;
   warmedModuleTargets.add(url);
   const preload = document.createElement("link");
   preload.rel = "modulepreload";
@@ -61,7 +61,7 @@ function warmNavigationTarget(href) {
         warmModule(new URL(script.getAttribute("src"), target).href);
       });
       parsed.querySelectorAll('script[type="module"]:not([src])').forEach(script => {
-        const imports = script.textContent.matchAll(/\\bfrom\\s*["']([^"']+)["']|\\bimport\\s*["']([^"']+)["']/g);
+        const imports = script.textContent.matchAll(/\bfrom\s*["']([^"']+)["']|\bimport\s*["']([^"']+)["']/g);
         for (const match of imports) {
           const specifier = match[1] || match[2];
           try { warmModule(new URL(specifier, target).href); } catch {}
@@ -106,7 +106,6 @@ export function mountAppShell({
           link = document.createElement("a");
           link.className = "app-nav-link";
           nav.append(link);
-    prepareNavigationLink(link);
         }
         link.href = item.href;
         link.classList.toggle("is-active", item.id === active);
