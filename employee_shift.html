@@ -189,33 +189,32 @@ onAuthStateChanged(auth, async (user) => {
 
   currentUserId = user.uid;
 
-    const profile = await getUserProfile(user);
-    if (!profile) {
-      window.location.replace("./index.html");
-      return;
-    }
-    mountAppShell({ active: "attendance", profile, homeHref: "./home.html", logoutUrl: "./index.html", links: [
-      { id: "home", label: "ホーム", href: "./home.html" },
-      { id: "attendance", label: "出勤", href: "./employee_home.html" },
-      { id: "learning", label: "学習", href: "./learning/index.html" },
-      { id: "wood", label: "木材", href: "./wood/index.html" }
-    ] });
-
-  statusMessage.textContent =
-    `${user.email} さんのシフト`;
-
   const currentWeek = getISOWeekId(new Date());
-
   const monday = getWeekDates(currentWeek)[0];
   weekSelector.value = dateToKey(monday);
+  statusMessage.textContent = `${user.email} さんのシフト`;
 
-  try {
-    await loadShift(currentWeek);
-  } catch (error) {
+  // プロフィール確認とシフトデータ取得を並行して進め、プロフィール取得待ちを短縮する。
+  const profilePromise = getUserProfile(user);
+  const shiftPromise = loadShift(currentWeek).catch(error => {
     console.error(error);
-    statusMessage.textContent =
-      "シフトの読み込みに失敗しました。";
+    statusMessage.textContent = "シフトの読み込みに失敗しました。";
+  });
+
+  const profile = await profilePromise;
+  if (!profile) {
+    window.location.replace("./index.html");
+    return;
   }
+
+  mountAppShell({ active: "attendance", profile, homeHref: "./home.html", logoutUrl: "./index.html", links: [
+    { id: "home", label: "ホーム", href: "./home.html" },
+    { id: "attendance", label: "出勤", href: "./employee_home.html" },
+    { id: "learning", label: "学習", href: "./learning/index.html" },
+    { id: "wood", label: "木材", href: "./wood/index.html" }
+  ] });
+
+  await shiftPromise;
 
 });
 

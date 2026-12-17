@@ -28,4 +28,9 @@ async function load(){try{
  if(!infos.length)$("learningStatus").textContent="学習情報がまだ登録されていません。";else $("learningStatus").textContent="";
 }catch(e){console.error(e);if(!infos.length){$("learningInfoList").textContent="学習情報を読み込めませんでした。アクセス権限を確認してください。";$("learningStatus").textContent="読み込みに失敗しました。管理者に確認してください。"}else $("learningStatus").textContent="保存済みデータを表示しています。最新情報を取得できませんでした。"}}
 ["searchInput","filterSubmission","filterTest","showExpired","periodSelect"].forEach(id=>{ $(id).addEventListener("input",render);$(id).addEventListener("change",render)});
-initSubjects();requireUser({loginUrl:"../index.html",onReady:async({profile})=>{$("learningAdminTools").hidden=profile?.isAdmin!==true;mountAppShell({active:"learning",profile,links,homeHref:"../home.html",logoutUrl:"../index.html"});await load()},onError:()=>{$("learningStatus").textContent="ユーザー情報を確認できませんでした。"}});
+initSubjects();requireUser({
+ loginUrl:"../index.html",
+ onUser:()=>{void load()},
+ onReady:({profile})=>{$("learningAdminTools").hidden=profile?.isAdmin!==true;mountAppShell({active:"learning",profile,links,homeHref:"../home.html",logoutUrl:"../index.html"})},
+ onError:()=>{$("learningStatus").textContent="ユーザー情報を確認できませんでした。"}
+});

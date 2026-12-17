@@ -9,6 +9,7 @@ import {
 const $ = id => document.getElementById(id);
 const subject = new URLSearchParams(location.search).get("subject") || "教科名";
 let infos = [], dictionary = [], isAdmin = false, editingId = null, savedDocumentHtml = "";
+let dataInitialized = false;
 
 $("subjectTitle").textContent = subject;
 document.title = subject + " - 学習情報";
@@ -254,6 +255,7 @@ async function load() {
       render();
       $("documentContent").innerHTML = savedDocumentHtml || "資料はありません。";
       $("learningStatus").textContent = "保存済みデータを表示しています。最新情報を確認中...";
+      dataInitialized = true;
     }
 
     // オンライン時はサーバーの最新情報で更新する。オフライン時はキャッシュを利用する。
@@ -268,6 +270,7 @@ async function load() {
     render();
     $("documentContent").innerHTML = savedDocumentHtml || "資料はありません。";
     $("learningStatus").textContent = infos.length ? "" : "学習情報がまだ登録されていません。";
+    dataInitialized = true;
   } catch (error) {
     console.error(error);
     if (infos.length || savedDocumentHtml) {
@@ -384,12 +387,13 @@ document.addEventListener("click", closeAllInfoMenus);
 
 requireUser({
   loginUrl:"../../index.html",
-  onReady:async ({profile}) => {
+  onUser:() => { void load(); },
+  onReady:({profile}) => {
     isAdmin = profile?.isAdmin === true;
     mountAppShell({active:"learning",profile,links,homeHref:"../../home.html",logoutUrl:"../../index.html"});
     $("addInfoButton").hidden = !isAdmin;
     $("documentAdminTools").hidden = !isAdmin;
-    await load();
+    if (dataInitialized) render();
   },
   onError:() => { $("learningStatus").textContent = "ユーザー情報を確認できませんでした。"; }
 });
