@@ -64,6 +64,11 @@
     requireUser({
       loginUrl: "./index.html",
       onReady: ({ profile }) => {
+        // 管理者は出勤管理を開いた時点で管理者用メニューを表示する。
+        if (profile.isAdmin === true) {
+          window.location.replace("./admin_home.html");
+          return;
+        }
         mountAppShell({
           active: "attendance",
           profile,
