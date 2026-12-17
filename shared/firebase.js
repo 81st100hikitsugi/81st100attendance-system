@@ -16,12 +16,27 @@ export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 
-// Enable shared IndexedDB cache for read-only offline access where supported.
-// The application still disables all write controls while navigator.onLine is false.
-export const persistenceReady = Promise.resolve()
-  .then(() => enableMultiTabIndexedDbPersistence(db))
-  .then(() => true)
-  .catch((error) => {
-    console.warn("Firestore offline cache is unavailable:", error);
-    return false;
-  });
+// iPad PWAの原因切り分け用。診断ページで明示的に有効化した場合だけ
+// IndexedDB永続化を初期化せず、通常のFirestore通信で動作するかを確認する。
+let skipPersistenceForTest = false;
+try {
+  skipPersistenceForTest = localStorage.getItem("ipadPwaSkipFirestorePersistenceTest") === "1";
+} catch (error) {
+  console.warn("Firestore診断モードの設定を確認できません:", error);
+}
+
+// 通常利用では従来どおりIndexedDB永続化を有効化する。
+// 診断モードは端末内のキャッシュを使わない検証であり、Firestore上のデータは変更しない。
+export const persistenceReady = skipPersistenceForTest
+  ? Promise.resolve(false)
+  : Promise.resolve()
+      .then(() => enableMultiTabIndexedDbPersistence(db))
+      .then(() => true)
+      .catch((error) => {
+        console.warn("Firestore offline cache is unavailable:", error);
+        return false;
+      });
+
+if (skipPersistenceForTest) {
+  console.warn("[iPad PWA診断] Firestore IndexedDB永続化を一時的にスキップしています。");
+}
