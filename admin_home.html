@@ -10,17 +10,17 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; color: #202833; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f5f7fa; }
-    main { width: min(920px, calc(100% - 32px)); margin: 28px auto 48px; }
+    main { width: min(760px, calc(100% - 32px)); margin: 28px auto 48px; }
     .lead { margin: 0 0 24px; color: #667085; }
     .section { margin-top: 26px; }
     /* 共通デザインの section 枠は、このページの機能グループには適用しない */
     body:has(.app-shell) main > section.section { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
-    .menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .menu a { display: flex; flex-direction: column; justify-content: center; min-height: 88px; padding: 17px; border: 1px solid #e1e6ed; border-radius: 13px; background: #fff; color: #202833; text-decoration: none; box-shadow: 0 2px 8px #172b4d0a; }
+    .menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .menu a { display: flex; flex-direction: column; justify-content: center; height: 104px; min-height: 104px; padding: 18px; border: 1px solid #e1e6ed; border-radius: 13px; background: #fff; color: #202833; text-decoration: none; box-shadow: 0 2px 8px #172b4d0a; }
     .menu a:hover { border-color: #2878c8; background: #f8fbff; }
-    .menu strong { margin-bottom: 5px; color: #2469ad; }
+    .menu strong { margin-bottom: 6px; color: #2469ad; font-size: 1.05rem; }
     .menu span { color: #667085; font-size: .88rem; }
-    @media (max-width: 560px) { main { margin-top: 22px; } .menu { grid-template-columns: 1fr; } .menu a { min-height: 76px; } }
+    @media (max-width: 560px) { main { margin-top: 22px; } .menu { grid-template-columns: 1fr; } .menu a { height: 84px; min-height: 84px; } }
   </style>
 <meta name="robots" content="noindex, nofollow">
 <meta name="robots" content="noindex, nofollow">
