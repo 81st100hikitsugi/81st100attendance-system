@@ -40,7 +40,7 @@
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>\n<script type="module">
 import {collection,getDocs,getDocsFromCache,getDoc,getDocFromCache,doc,addDoc,updateDoc,deleteDoc,writeBatch,query,where,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import {db,persistenceReady} from "../shared/firebase.js";import {requireUser} from "../shared/auth.js";import {mountAppShell} from "../shared/app-shell.js?v=20261122-3";
+import {db,persistenceReady} from "../shared/firebase.js";import {requireUser} from "../shared/auth.js";import {mountAppShell} from "../shared/app-shell.js";
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),groupId=params.get("id"),processes=["未着手","罫書き","切断","やすり","組立","完了"],progresses=["予約","中","終了"],stages=[{process:"未着手",progress:null},...["罫書き","切断","やすり","組立"].flatMap(process=>progresses.map(progress=>({process,progress}))),{process:"完了",progress:null}];
 let user=null,profile=null,isAdmin=false,group=null,items=[],logs=[],online=navigator.onLine;
 const status=(s,error=false)=>{$("status").textContent=s;$("status").style.color=error?"#b93838":"#526174"};
