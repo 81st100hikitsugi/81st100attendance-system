@@ -207,6 +207,7 @@ export function mountAppShell({
     link.className = item.id === active ? "app-nav-link is-active" : "app-nav-link";
     if (item.id === active) link.setAttribute("aria-current", "page");
     nav.append(link);
+    prepareNavigationLink(link);
   }
 
   shell.append(nav);
