@@ -127,8 +127,13 @@
     async function readDocsProgressively(ref, renderSnapshot) {
       const cached = await getDocsFromCache(ref).catch(() => null);
       if (cached) renderSnapshot(cached);
-      const latest = await readDocs(ref);
-      renderSnapshot(latest);
+      try {
+        const latest = await readDocs(ref);
+        renderSnapshot(latest);
+      } catch (error) {
+        if (!cached) throw error;
+        console.warn("最新データを取得できないため、保存済みデータを表示しています。", error);
+      }
     }
 
     function dateKeyOf(value) {
