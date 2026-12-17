@@ -65,7 +65,7 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/fi
 // Firebase設定
 // ==================================
 
-import { auth, db } from "./shared/firebase.js";
+import { auth, db, persistenceReady } from "./shared/firebase.js";
   import { getUserProfile } from "./shared/auth.js";
   import { mountAppShell } from "./shared/app-shell.js?v=20261120-10";
 
@@ -250,49 +250,39 @@ async function loadShift(weekId) {
     where("userId", "==", currentUserId)
   );
 
-  const snapshot = await getDocs(attendanceQuery);
+  // 端末内のFirestoreキャッシュを先に表示し、サーバー結果で更新する。
+  const renderSnapshot = (snapshot) => {
+    const scheduledCells = new Set();
+    snapshot.docs.forEach(docSnap => {
+      const data = docSnap.data();
+      if (data.userId !== currentUserId || data.state !== "出勤予定") return;
+      if (!data.date || !data.shift) return;
+      const itemDate = data.date.toDate();
+      if (itemDate < startDate || itemDate >= endDate) return;
+      scheduledCells.add(`${dateToKey(itemDate)}|${data.shift}`);
+    });
+    buildShiftTable(weekDates, scheduledCells);
+    statusMessage.textContent = scheduledCells.size === 0
+      ? "この週のシフトは登録されていません。"
+      : "シフトを表示しています。";
+  };
 
+  await persistenceReady;
+  const cached = await getDocsFromCache(attendanceQuery).catch(() => null);
+  if (cached) renderSnapshot(cached);
 
-  // 本人の出勤予定を整理
-  const scheduledCells = new Set();
-
-  snapshot.docs.forEach(docSnap => {
-
-    const data = docSnap.data();
-
-    if (data.userId !== currentUserId) return;
-
-    if (data.state !== "出勤予定") return;
-
-    if (!data.date || !data.shift) return;
-
-    const itemDate = data.date.toDate();
-    if (itemDate < startDate || itemDate >= endDate) return;
-    const dateKey = dateToKey(itemDate);
-
-    scheduledCells.add(
-      `${dateKey}|${data.shift}`
-    );
-
-  });
-
-
-  // 表を作成
-  buildShiftTable(weekDates, scheduledCells);
-
-  if (scheduledCells.size === 0) {
-    statusMessage.textContent =
-      "この週のシフトは登録されていません。";
-  } else {
-    statusMessage.textContent =
-      "シフトを表示しています。";
+  try {
+    const latest = await getDocs(attendanceQuery);
+    renderSnapshot(latest);
+  } catch (error) {
+    if (cached) {
+      statusMessage.textContent = "端末に保存されたシフトを表示しています。最新情報を取得できませんでした。";
+      return;
+    }
+    throw error;
   }
 
-}
-
-
-// ==================================
-// シフト表作成
+}// シフト表作成
 // ==================================
 
 function buildShiftTable(weekDates, scheduledCells) {
