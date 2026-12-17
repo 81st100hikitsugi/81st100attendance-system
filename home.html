@@ -228,6 +228,16 @@
 
     requireUser({
       loginUrl: "./index.html",
+      onUser: ({ user }) => {
+        void (async () => {
+          await persistenceReady;
+          await Promise.all([loadWorkPlans(), loadTodayShift(user.uid), loadReservedWood(user.uid)]);
+          byId("loadStatus").textContent = "表示内容は本日の登録状況に基づいています。";
+        })().catch((error) => {
+          console.error("ホームデータの先行読み込みに失敗しました:", error);
+          byId("loadStatus").textContent = "一部の情報を読み込めませんでした。";
+        });
+      },
       onReady: async ({ user, profile }) => {
         byId("welcomeTitle").textContent = "ようこそ、" + (profile.name || user.email || "ユーザー") + " さん";
         byId("adminPanel").hidden = profile.isAdmin !== true;
@@ -243,9 +253,6 @@
             { id: "wood", label: "木材", href: "./wood/index.html" }
           ]
         });
-        await persistenceReady;
-        await Promise.all([loadWorkPlans(), loadTodayShift(user.uid), loadReservedWood(user.uid)]);
-        byId("loadStatus").textContent = "表示内容は本日の登録状況に基づいています。";
       },
       onError: (error) => {
         console.error(error);
