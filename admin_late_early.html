@@ -12,7 +12,7 @@
   .container { max-width:1000px; margin:32px auto; background:#fff; padding:20px; border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,.08); }
   .controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:16px 0; }
   .table-wrap { overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; min-width:760px; }
+  table { width:100%; border-collapse:collapse; table-layout:fixed; min-width:760px; }
   th,td { border:1px solid #ddd; padding:9px; text-align:center; }
   th { background:#f0f0f0; }
   tr.late td:last-child, tr.early td:last-child, tr.alert td:last-child { color:#a32020; font-weight:700; }
@@ -31,6 +31,7 @@
   </div>
   <div class="table-wrap">
     <table>
+      <colgroup><col style="width:12%"><col style="width:18%"><col style="width:12%"><col style="width:16%"><col style="width:12%"><col style="width:12%"><col style="width:18%"></colgroup>
       <thead><tr>
         <th>日付</th><th>ユーザーID</th><th>名前</th><th>予定シフト</th>
         <th>出勤時刻</th><th>退勤時刻</th><th>判定</th>
