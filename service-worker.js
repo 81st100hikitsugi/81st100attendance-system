@@ -1,4 +1,4 @@
-const CACHE_NAME = "attendance-system-v76";
+const CACHE_NAME = "attendance-system-v77";
 const FIREBASE_SDK_ASSETS = [
   "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
   "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
@@ -7,6 +7,7 @@ const FIREBASE_SDK_ASSETS = [
 
 const CORE_ASSETS = [
   "./index.html",
+  "./ipad-pwa-diagnostic.html",
   "./home.html",
   "./admin_home.html",
   "./employee_home.html",
