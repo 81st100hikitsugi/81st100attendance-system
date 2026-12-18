@@ -174,3 +174,16 @@
 
 - `shared/onesignal.js`、`apps-script/PushSender.gs`、`shared/push-bridge.js`、`service-worker.js`、`admin_notifications_create.html` と `employee_notifications.html` の各インラインmodule scriptについて、JavaScript構文の静的パース確認を実施し、すべて成功。
 - module scriptは外部importを取り除いて構文パースし、`import.meta.url` はテスト用URLに置き換えて確認した。これは構文確認であり、ブラウザー実行・SDK通信・Apps Script実行・実機Pushの成功を意味しない。
+
+
+## 追加静的監査（2026-12-18）
+
+- `PushSender.gs` の処理順を再確認。Firebase IDトークン検証、アカウント無効確認、`students/{uid}.isAdmin === true` の確認、対象ユーザープロフィール確認、通知ドキュメントとの4項目照合を通過するまでOneSignal APIを呼び出さない。
+- OneSignal送信前に `sending` を記録し、明示的な4xx拒否・設定不足等は `failed`、通信例外・5xx・不正な成功応答は `unknown` とする。OneSignal受付後のFirestore状態保存失敗を送信失敗に誤分類しない。
+- レート制限カウンターは `LockService.getScriptLock()` で更新競合を抑え、`CacheService` を短期保存に使う。ただしCacheServiceの値は期限前に消える可能性があるため、この制限は補助的な負荷抑制であり、厳密なセキュリティ境界・監査用カウンターではない。認証・管理者判定を必須の防御として維持する。
+- 管理者画面は送信開始前のローカル失敗を `CLIENT_SUBMIT_FAILED` として記録し、Apps Script POST後の状態はFirestore listenerで確認する。60秒時点で結果未確認を案内するが、送信結果を成功・失敗と断定しない。
+- 通知一覧ページはOneSignal SDK準備に失敗してもFirestore通知一覧の読み込みを継続する。端末登録は明示ボタン操作時のみ許可を要求し、購読成立を確認してからUIDを紐づける。
+- ログアウトではOneSignalのUID解除をFirebase signOutより先に試す。これはアカウント切替時の誤紐づけを避けるための順序であり、OneSignalの実機応答時間・失敗時の挙動はテスト環境で確認する。
+- 今回の追加確認では、現時点で安全に修正すべき新たなコード不整合は確認できなかったため、動作未確認の本番経路に推測で変更を加えず、コード変更は行わない。
+- これはソースコードと設計の静的監査。Apps Scriptの実行、Firestore RESTの実読み書き、OneSignal APIの実応答、iframe POST、端末購読・通知表示、iPad Edge PWAは未検証。
+- Google公式資料：Apps Scriptの[Lock Service](https://developers.google.com/apps-script/reference/lock)、[Cache Service](https://developers.google.com/apps-script/reference/cache/cache-service)、[サービス別クォータ](https://developers.google.com/apps-script/guides/services/quotas)。クォータは変更され得るため、運用開始時に再確認する。
