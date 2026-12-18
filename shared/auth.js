@@ -2,7 +2,7 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { auth, db, persistenceReady } from "./firebase.js";
 import { mountAppShell } from "./app-shell.js";
-import { syncOneSignalUser, logoutOneSignal } from "./onesignal.js";
+import { logoutOneSignal } from "./onesignal.js";
 
 export async function getUserProfile(user) {
   if (!user) return null;
@@ -69,8 +69,6 @@ export function requireUser({ loginUrl = "../index.html", onUser, onReady, onErr
         } else window.location.replace(loginUrl);
         return;
       }
-      // OneSignal同期は画面表示を妨げない。SDK障害時も既存機能を継続する。
-      void syncOneSignalUser(user.uid);
       if (onReady) await onReady({ user, profile });
     } catch (error) {
       console.error("ユーザー情報の取得に失敗しました:", error);
