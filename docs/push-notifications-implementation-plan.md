@@ -187,3 +187,17 @@
 - 今回の追加確認では、現時点で安全に修正すべき新たなコード不整合は確認できなかったため、動作未確認の本番経路に推測で変更を加えず、コード変更は行わない。
 - これはソースコードと設計の静的監査。Apps Scriptの実行、Firestore RESTの実読み書き、OneSignal APIの実応答、iframe POST、端末購読・通知表示、iPad Edge PWAは未検証。
 - Google公式資料：Apps Scriptの[Lock Service](https://developers.google.com/apps-script/reference/lock)、[Cache Service](https://developers.google.com/apps-script/reference/cache/cache-service)、[サービス別クォータ](https://developers.google.com/apps-script/guides/services/quotas)。クォータは変更され得るため、運用開始時に再確認する。
+
+
+## 本番環境での段階的な初回確認方針（2026-12-18）
+
+ユーザーの希望により、別テスト環境は用意せず、本番環境で管理者本人宛てから段階的に確認する方針へ変更した。旧来のテスト環境分離案よりこの方針を優先する。
+
+- 初回の送信対象は管理者本人のUIDだけに固定する。管理者画面は `PUSH_SELF_TEST_ONLY=true` で対象一覧を本人に限定し、送信時にもUID一致を再検証する。
+- 初回確認が完了するまでは、この制限を解除しない。少人数への拡大は別変更としてレビューする。
+- 本番Apps Script `PushSender-production` はScript Properties設定済みだが、まだデプロイしていない。公開URLは `PUSH_SENDER_URL` に設定していない。
+- Apps Scriptのデプロイ、GitHub mainへのマージ、GitHub Pages公開は別々に行い、各段階で確認する。現在は準備ブランチのみを更新し、main・公開サイト・本番Apps Scriptには変更を加えていない。
+- OneSignal SDKの初期化と専用Service Worker登録は、通知一覧ページを開いた端末で発生する可能性がある。Push送信を行わない段階でも利用者側のブラウザー状態に影響し得るため、公開前に既存PWAの更新・キャッシュ・画面遷移を確認する。
+- 初回は管理者本人の端末だけで通知許可を明示的に行い、OneSignal受付結果と端末表示をそれぞれ確認する。acceptedだけで配信完了とは判断しない。
+- これは本番での段階的な動作確認であり、実機検証前のコードレビューだけで成功を保証するものではない。エラー・unknown・sending滞留時は自動再送や対象拡大をしない。
+- 無料枠を維持し、有料プラン・支払い方法の登録を要求された場合は停止する。
