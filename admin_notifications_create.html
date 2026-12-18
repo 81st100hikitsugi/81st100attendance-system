@@ -88,7 +88,7 @@
   async function loadStudents(){
     const snapshot=await getDocs(collection(db,"students")),select=$("targetSelect");
     select.replaceChildren(new Option("選択してください",""),new Option("全員","__all__"));
-    const entries=snapshot.docs.filter(entry=>entry.id!==currentUser?.uid || !PUSH_SELF_TEST_ONLY);
+    const entries=PUSH_SELF_TEST_ONLY?snapshot.docs.filter(entry=>entry.id===currentUser?.uid):snapshot.docs;
     entries.sort((a,b)=>(a.data().name||"").localeCompare(b.data().name||"","ja")).forEach(entry=>{
       const option=document.createElement("option");option.value=entry.id;option.textContent=entry.data().name||entry.id;select.append(option);
     });
