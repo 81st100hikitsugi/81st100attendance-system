@@ -108,7 +108,7 @@
       // 通知1件につきUUID v4を一度だけ発行し、Push再試行でも同じIDを使えるよう保存する。
       const pushRequestId=crypto.randomUUID();
       await addDoc(collection(db,"notifications"),{title,message,target,date:serverTimestamp(),pushRequestId});
-      $("statusMessage").textContent="通知を送信しました。";
+      $("statusMessage").textContent="通知一覧に登録しました。プッシュ通知はまだ接続されていません。";
       $("titleInput").value="";$("messageInput").value="";
     }catch(error){console.error(error);$("statusMessage").textContent="通知を送信できませんでした。通信状態やアクセス権限を確認してください。"}
     finally{send.disabled=false}
