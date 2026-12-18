@@ -26,7 +26,7 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 3. Apps Scriptのコードを第三者と共有しない。REST APIキーをソースコード・GitHub・画面へ貼り付けない。
 4. APP_ORIGINを本番ページのoriginと一致させる。
 5. 隠しiframeの応答とpostMessageが実ブラウザで機能するか、テスト用OneSignalアプリで検証する。
-6. 既存のService WorkerとOneSignal Web SDKの統合方式を公式仕様に沿って確定する。別のroot scope Service Workerを追加して既存workerを置き換えない。
+6. 既存のService WorkerとOneSignal Web SDKの統合方式を公式仕様に沿って確定する。別のService Workerを同じアプリ範囲に重ねて登録しない。GitHub Pagesのプロジェクトサイトでは、`/` ではなく実際のアプリ配置パスをscopeに指定する。
 7. 利用者本人が通知を許可した端末だけに届くこと、ログアウト時にOneSignalのユーザー紐づけを解除・切替することを確認する。
 
 ## 未解決・未検証
@@ -37,3 +37,11 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 - 実送信テスト、OneSignal SDK初期化、端末登録、既存Service Workerとの統合は未実施。
 - OneSignalの通知作成APIはUUID v4形式の `idempotency_key` を受け付け、同じキーの重複要求を30日間抑止する仕様。送信処理を組み込む際は、Firestore通知ドキュメントの作成時にUUID v4を一度だけ発行して保存し、Push再試行でもその値を渡す。
 - この試作コードは静的レビューとテスト環境での検証が必要。本番利用可能と判断する前に、失敗時の再送・二重送信・権限剥奪直後の挙動を確認する。
+
+## 既存PWAへの統合方針（実装前の確認事項）
+- 現行の `service-worker.js` は通常のclassic Service Workerで、`addEventListener` を使う構成。OneSignal v16のworker SDKは `importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js")` で読み込む方式が公式移行ガイドに記載されている。
+- テストブランチで共存を確認するまでは、実際の `service-worker.js` に `importScripts` を追加しない。SDKのpushイベント処理と既存のinstall/activate/fetch処理が同一worker内で問題なく動くことを確認する。
+- OneSignal初期化時の `serviceWorkerPath` と `serviceWorkerParam.scope` は、アプリの配置先から動的に決める。GitHub Pagesのプロジェクトサイトではアプリがドメイン直下ではなくリポジトリ名のサブパスに置かれるため、`/` を固定値にしない。たとえば共通モジュールの `import.meta.url` を基準に `service-worker.js` のURLとアプリルートのpathnameを解決する。
+- ページ側のユーザー識別は共通認証処理に集約する。ログイン済みユーザーのプロフィール確認後に `await OneSignal.login(user.uid)`、ログアウト処理ではFirebaseの `signOut` より前に `await OneSignal.logout()` を実行する。ログアウト処理の呼び出し元を先に洗い出し、OneSignalだけ解除されずにFirebaseユーザーが切り替わる経路を残さない。
+- SDKの初期化と通知許可要求は分ける。ページ表示時に許可ダイアログを自動表示せず、利用者が明示的に「通知を有効にする」を押したときだけ許可を求める。
+- `APP_ORIGIN` はpostMessageの送信元照合に使うorigin（scheme + host）であり、GitHub Pagesのサブパスを含むページURLとは別。OneSignalのサイトURL・worker URL・scopeは、実際に公開されているPages URLと一致させる。
