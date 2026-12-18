@@ -64,3 +64,13 @@ OneSignal公式の現行Web SDKセットアップでは、既存PWAがService Wo
 - `shared/onesignal.js` の初期化処理を再確認し、15秒タイムアウト後に遅れて到着したSDKコールバックが、再試行中の初期化と並行して `OneSignal.init()` を実行しないようガードを追加した。
 - この修正は静的な競合対策であり、SDKの遅延ロード・再試行が実ブラウザで正しく動くことは未検証。
 - テスト用公開先・OneSignalアプリ・Apps Scriptはそれぞれ専用にし、本番用App ID、REST APIキー、Apps Scriptプロジェクトをテストへ流用しない。
+
+
+## 追加の送信処理レビュー（2026-12-18）
+
+- Firebase公式REST API資料で、Firestore REST APIがFirebase Authentication IDトークンをBearerトークンとして受け付け、Firebase IDトークン認証時はFirestore Security Rulesで権限判定することを再確認した。現在のApps Scriptはこの方式を使い、サービスアカウント鍵やIAMによるルール迂回を行わない。
+- Firestoreの通知状態PATCHは `updateMask` と `currentDocument.exists=true` を指定する。既存通知の状態フィールドだけを更新し、削除済み通知を誤って再作成しない設計。
+- OneSignal APIのHTTP 200応答を再確認し、`id` が明示的な空文字列の場合だけ `no_device` と判定するよう修正した。JSON不正・応答空・id欠落・id型不正・UUID形式不正は `unknown` とし、受信端末なしと誤判定しない。
+- OneSignal SDKの初期化タイムアウトについて、初期化処理がすでに開始された後に失敗・タイムアウトした場合、同一ページ内で二重に `OneSignal.init()` を開始しないようにした。初期化開始前のSDK読込失敗だけ再試行可能とし、初期化開始後の失敗はページ再読み込みを再試行境界とする。
+- 送信処理の通常時URL Fetch回数を再計算した。Firebase Auth照合1回、プロフィール取得2回、通知取得1回、sending状態更新1回、OneSignal送信1回、最終状態更新1回で合計約7回/通知。100通知/日なら約700回/日で、現行のApps Script個人アカウント上限20,000回/日を下回る見込み。ただしGoogleは上限変更の可能性を明記しているため、運用開始時に再確認する。
+- 上記はコード・公式仕様の静的確認。Apps Script Webアプリの実行、Firestoreルールを通した実際のREST読み書き、OneSignal応答、ブラウザ・端末での実送信は未検証。
