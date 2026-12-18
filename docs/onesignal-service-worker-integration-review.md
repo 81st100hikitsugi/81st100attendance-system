@@ -55,3 +55,12 @@ OneSignal公式の現行Web SDKセットアップでは、既存PWAがService Wo
 - `shared/push-bridge.js` はHTTPSのGoogle Apps Script WebアプリURLだけを受け付け、iframe応答やpostMessageを利用しない。送信結果はFirestore状態で確認する。
 - 静的確認では上記の分離と権限設計を確認したが、OneSignal SDKの初期化、専用workerの登録・購読、Apps Scriptの実送信、Firestore状態更新、端末への表示は依然として未検証。
 - 本番のroot worker・GitHub Pages・Apps Scriptは変更していない。検証には本番と分離した公開先または組織管理者が用意したテスト環境が必要。
+
+
+## 追加確認（2026-12-18・テストオリジンと初期化タイムアウト）
+
+- OneSignal Web Pushアプリは登録したサイトオリジンに紐づく。テスト用OneSignalアプリを使う場合も、テスト公開先は本番と異なるホスト名にする。同じGitHub Pages所有者の別リポジトリは同じ `*.github.io` オリジンを共有するため、完全に独立した検証環境とはみなさない。
+- 同一オリジンの別パスでは、ブラウザの通知権限・ストレージが共有される。PWAも同一オリジン上で複数構成にすると制約があるため、別オリジンを用意できない場合は実機Pushテストを保留する。
+- `shared/onesignal.js` の初期化処理を再確認し、15秒タイムアウト後に遅れて到着したSDKコールバックが、再試行中の初期化と並行して `OneSignal.init()` を実行しないようガードを追加した。
+- この修正は静的な競合対策であり、SDKの遅延ロード・再試行が実ブラウザで正しく動くことは未検証。
+- テスト用公開先・OneSignalアプリ・Apps Scriptはそれぞれ専用にし、本番用App ID、REST APIキー、Apps Scriptプロジェクトをテストへ流用しない。
