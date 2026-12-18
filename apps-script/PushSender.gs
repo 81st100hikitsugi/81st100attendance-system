@@ -15,12 +15,35 @@ function doPost(e) {
     let request;
     try { request = JSON.parse(raw); } catch (_) { throw new Error("INVALID_JSON"); }
     if (!request || typeof request !== "object" || Array.isArray(request)) throw new Error("INVALID_REQUEST");
+    if (request.diagnostic === "auth-only") {
+      verifyAdminForDiagnostic_(request);
+      console.log("AUTH_DIAGNOSTIC_OK");
+      return HtmlService.createHtmlOutput("<!doctype html><meta charset="utf-8"><title>認証確認完了</title>")
+        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    }
     sendForVerifiedAdmin_(request);
   } catch (error) {
     console.error("Push request failed:", safeErrorCode_(error));
   }
   return HtmlService.createHtmlOutput("<!doctype html><meta charset=\"utf-8\"><title>処理完了</title>")
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function verifyAdminForDiagnostic_(request) {
+  const props = PropertiesService.getScriptProperties();
+  const apiKey = requiredProperty_(props, "FIREBASE_API_KEY");
+  const projectId = requiredProperty_(props, "FIREBASE_PROJECT_ID");
+  const idToken = String(request.idToken || "");
+  if (!idToken || idToken.length > 5000) throw new Error("AUTH_REQUIRED");
+  const authResponse = UrlFetchApp.fetch(
+    "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(apiKey),
+    { method: "post", contentType: "application/json", payload: JSON.stringify({ idToken }), muteHttpExceptions: true }
+  );
+  if (authResponse.getResponseCode() !== 200) throw new Error("AUTH_INVALID");
+  const users = (JSON.parse(authResponse.getContentText()).users || []);
+  if (users.length !== 1 || !users[0].localId || users[0].disabled === true) throw new Error("AUTH_INVALID");
+  const profile = getStudentProfile_(projectId, String(users[0].localId), idToken);
+  if (!profile || profile.isAdmin !== true) throw new Error("ADMIN_REQUIRED");
 }
 
 function sendForVerifiedAdmin_(request) {
