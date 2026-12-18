@@ -16,7 +16,7 @@
 
 1. テスト専用Apps Scriptプロジェクトを作る。既存の送信者コードやOneSignal APIキーは設定しない。
 2. リポジトリの `apps-script/FrameProbe.gs` だけを貼り付ける。この診断コードは認証情報を受け取らず、外部APIも呼び出さない。`*` 宛てpostMessageは固定テストnonceしか含まない診断専用であり、本番送信コードへ転用しない。
-3. Webアプリとしてテスト用にデプロイし、テスト用ページから隠しiframe + form POSTを実行する。`nonce` にはランダムな16文字以上の英数字・`_`・`-`、`destination` には `parent` または `top` を指定し、両方を別々に試す。
+3. Webアプリとしてテスト用にデプロイし、`apps-script/frame-probe-client.html` をブラウザで開いてテストURLを入力する。このHTMLはローカルファイルとして開いてもよく、診断専用で認証情報を入力しない。`nonce` にはランダムな16文字以上の英数字・`_`・`-`、`destination` には `parent` または `top` を指定し、両方を別々に試す。
 4. Chrome / Edgeの開発者ツールで、iframeが読み込めるか、CSP / X-Frame-Optionsによる拒否がないかを確認する。
 5. 親ページがmessageイベントを受信するか確認し、次の情報を記録する（値そのものは共有しない）。
    - `event.origin` がどのoriginか
@@ -91,7 +91,7 @@ OneSignal統合のテスト時は、既存workerのキャッシュ処理・insta
 - 利用者へOneSignalへの端末情報送信を説明し、組織側の承認を得る。
 - 無料枠・各サービスの最新利用制限を再確認。
 
-現時点では、通信ブリッジ、OneSignal SDK初期化、端末登録、実送信はいずれも未検証です。`apps-script/FrameProbe.gs` は通信経路を調べるためだけの診断用コードであり、実送信には使用しません。
+現時点では、通信ブリッジ、OneSignal SDK初期化、端末登録、実送信はいずれも未検証です。`apps-script/FrameProbe.gs` と `apps-script/frame-probe-client.html` は通信経路を調べるためだけの診断用ファイルであり、実送信には使用しません。
 
 
 ## 6. 公式仕様の確認先
