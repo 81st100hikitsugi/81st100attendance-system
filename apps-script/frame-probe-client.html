@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Apps Script iframe 通信テスト（診断専用）</title>
+  <title>Apps Script iframe 通信テスト v2（診断専用）</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; line-height: 1.6; }
     label { display: block; margin: 12px 0 4px; }
@@ -15,11 +15,12 @@
 </head>
 <body>
   <h1>Apps Script iframe 通信テスト</h1>
+  <p><strong>診断ページ v2・2026年12月18日更新</strong></p>
   <p class="warning"><strong>診断専用です。</strong>Firebase IDトークン、OneSignal APIキー、個人情報は入力しないでください。このページは固定のランダムnonceだけを送ります。</p>
 
   <form id="probeForm">
     <label for="scriptUrl">テスト用Apps Script WebアプリURL</label>
-    <input id="scriptUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" required>
+    <input id="scriptUrl" type="url" value="https://script.google.com/macros/s/AKfycbxS8OIqzkTj0TEkoS51DXD4zLr24qHk8f3Z3u7GFcdUIkTp8wcVenMb02NdNHXuWiU9wA/exec" required>
     <label for="destination">メッセージ送信先</label>
     <select id="destination">
       <option value="parent">parent</option>
