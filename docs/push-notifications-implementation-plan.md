@@ -48,7 +48,7 @@
 ## 現在の状態
 - 準備ブランチを作成済み。
 - mainブランチ・公開サイト・本番Firestoreルールには変更を加えていない。準備ブランチでは通知作成画面、送信ブリッジ、Apps Script試作、Service Workerのキャッシュ対象を更新済み。PUSH_SENDER_URLは空欄のため実送信は無効。
-- OneSignalアプリID/APIキー、Apps Script URLは未設定。Firebaseサービスアカウントはこの試作方式では不要。
+- OneSignal App IDとREST API Keyは作成済み。App IDは準備ブランチのSDK設定に使用し、REST API Keyは本番用Apps ScriptのScript Propertiesだけに保存。Apps Script WebアプリURLは未デプロイのため未設定。Firebaseサービスアカウントはこの試作方式では不要。
 - iPad Edge PWAでのWeb Push受信は未検証。
 
 ## Service Worker統合メモ（調査結果）
@@ -98,7 +98,7 @@
 - Apps Scriptはnotifications/{notificationId}へpushStatus・pushCode・pushProviderId・pushUpdatedAtを書き戻す。Firestoreルールでは管理者だけがnotificationsを更新できる。
 - 管理者画面はonSnapshotで状態を確認する。OneSignal APIの受付をacceptedとし、端末への実際の到達・表示とは区別する。
 - PUSH_SENDER_URLは未設定のまま。診断用URLを実送信用として使わない。実送信用GASとテスト用OneSignalアプリの実機確認が済むまでは、画面は通知一覧登録だけを行う。
-- まだOneSignal SDK、端末登録、Service Worker統合、実送信は未実施。main・公開サイト・本番Firestoreルールへの変更も行っていない。
+- OneSignal SDK初期化・端末登録UI・UID紐づけ処理・ログアウト解除処理を準備ブランチに実装済み。ただし実機検証前であり、購読・受信・実送信は未確認。main・公開サイト・本番Firestoreルールへの変更も行っていない。
 
 ## 送信結果の保存失敗と状態の区別（2026-12-18）
 - OneSignal APIの結果判定とFirestoreへの結果書き込みを別のエラー処理に分離した。
