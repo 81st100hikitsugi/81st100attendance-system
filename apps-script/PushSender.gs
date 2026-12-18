@@ -84,7 +84,7 @@ function sendForVerifiedAdmin_(request) {
 
   // Fail closed by default. Even after the web app is deployed, no push is sent
   // until an authorized operator explicitly sets PUSH_SENDING_ENABLED=true.
-  if (requiredProperty_(props, "PUSH_SENDING_ENABLED") !== "true") {
+  if (String(props.getProperty("PUSH_SENDING_ENABLED") || "") !== "true") {
     updateNotificationStatus_(projectId, notificationId, idToken, {
       pushStatus: "disabled",
       pushCode: "SENDING_DISABLED",
