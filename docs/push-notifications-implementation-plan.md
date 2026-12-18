@@ -201,3 +201,18 @@
 - 初回は管理者本人の端末だけで通知許可を明示的に行い、OneSignal受付結果と端末表示をそれぞれ確認する。acceptedだけで配信完了とは判断しない。
 - これは本番での段階的な動作確認であり、実機検証前のコードレビューだけで成功を保証するものではない。エラー・unknown・sending滞留時は自動再送や対象拡大をしない。
 - 無料枠を維持し、有料プラン・支払い方法の登録を要求された場合は停止する。
+
+
+## 送信準備モード（2026-12-18 方針更新）
+
+ユーザーの希望により、今すぐ通知は送らず、後日送信を開始できるところまで準備する。別テスト環境は作成しない。以下を現在の優先方針とする。
+
+- 管理者画面は `PUSH_SELF_TEST_ONLY=true` で管理者本人のUID以外を選べず、送信直前にもUID一致を確認する。
+- `PUSH_SENDER_URL` は空欄のまま。Apps Script WebアプリURLをサイトへ接続しない。
+- Apps Script側に `PUSH_SENDING_ENABLED` の fail-closed スイッチを追加。文字列 `true` のときだけOneSignal送信を許可し、それ以外（未設定を含む）は `disabled / SENDING_DISABLED` としてOneSignal APIを呼ばない。準備中の設定値は文字列 `false` とする。
+- 管理者画面は `disabled` を送信停止中として表示する。
+- 本番Apps Script `PushSender-production` には既存4プロパティが保存済みとの報告がある。新しいコードを配置する際に5つ目の `PUSH_SENDING_ENABLED=false` を追加する必要がある。秘密情報はチャットに入力しない。
+- 最新のApps Scriptコードは `apps-script/PushSender.gs`。既存のApps Scriptエディタへ最新コードを反映し、Script Propertiesを確認してからWebアプリとしてデプロイする必要がある。こちらからユーザーのApps Scriptプロジェクトを直接編集・デプロイしたとは扱わない。
+- デプロイ後も、GitHub側URLが空欄かつ送信スイッチがfalseなら、実際のPush送信は行われない。
+- mainへのマージ・Pages公開・Apps Scriptデプロイ・送信スイッチ有効化は別々の操作。今の作業ではいずれも実施しない。
+- 実機のOneSignal購読・通知受信・iframe POST・Firestore状態更新は未検証。送信準備完了と実機での動作確認完了を混同しない。
