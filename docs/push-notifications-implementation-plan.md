@@ -33,7 +33,7 @@
 - GitHub Pagesの正確なサイトURLを許可ドメインとして設定
 - Apps Scriptプロジェクトを作成し、Firebase Web API Key、Firebase Project ID、OneSignal App ID、OneSignal REST API Keyをスクリプトプロパティへ設定
 - Apps Script Webアプリをデプロイし、Firebase IDトークン検証と管理者判定が機能することを確認
-- 既存のroot Service Workerを二重登録で置き換えない。OneSignal SDK v16は既存workerへの統合方法を確定してから有効化する
+- 既存のroot Service Workerを変更・置換しない。OneSignal公式の既存PWA向け案内に従い、OneSignal専用workerをアプリ配下の `push/onesignal/` に分離し、専用scopeで登録する。
 - iPadOS/Edge PWA、Android、PCの対応範囲を実機確認
 
 ## 実装順序
@@ -54,22 +54,22 @@
 ## Service Worker統合メモ（調査結果）
 - OneSignal Web SDK v16は、ページ側で `OneSignalSDK.page.js` を読み込み、`OneSignalDeferred` 経由で初期化する。ユーザー識別は `OneSignal.login(firebaseUid)` / `OneSignal.logout()` を使う。
 - OneSignalの移行ガイドは、worker側に `importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js")` を読み込む方法と、`serviceWorkerPath` / `serviceWorkerParam` によるカスタムworker指定を案内している。
-- このサイトはすでにroot scopeの `service-worker.js` を使っているため、別のroot scope workerを新規登録すると競合する可能性がある。既存workerへOneSignal処理を統合し、OneSignal初期化時もそのworkerを指定する方針が有力。ただし実ブラウザでの共存確認は未実施なので、現時点では既存workerを変更しない。
+- このサイトはすでにroot scopeの `service-worker.js` を使っている。OneSignal公式の現行セットアップでは、既存PWA workerと競合させないため、OneSignal workerをサブディレクトリへ分離できる。今回の準備ブランチでは `push/onesignal/OneSignalSDKWorker.js` を追加し、`serviceWorkerPath` と `serviceWorkerParam.scope` で専用パス・scopeを指定する。既存root workerは変更しない。専用scopeでの購読・受信が実機で成立するかはテストが必要。
 - 通知許可の要求はページ表示直後に自動実行せず、利用者が「通知を有効にする」操作をしたときだけ行う。
 
 ## OneSignal Web SDK v16の公式移行情報を反映
 - v16のページSDKは `https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js` を読み込み、`OneSignalDeferred.push(async (OneSignal) => { await OneSignal.init({...}); })` で初期化する。
 - v16では端末IDの旧方式ではなく、Firebase UIDを `OneSignal.login(uid)` でexternal_idとして紐づけ、ログアウト時は `OneSignal.logout()` を使う。
-- Service Workerは `https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js` を読み込む。OneSignalの移行ガイドは、既存のカスタムworkerを使う場合に `serviceWorkerPath` と `serviceWorkerParam` を `OneSignal.init()` の設定として指定する方式を案内している。
-- 現行PWAのroot workerを維持する必要があるため、OneSignal専用workerを別途root scopeで登録しない。OneSignal SDKが既存workerと同一登録を正しく再利用できる構成をテスト用アプリで検証してから実装する。GitHub PagesではHTTPレスポンスヘッダーを自由に設定できないため、サブディレクトリworkerにroot scopeを許可する方式には依存しない。
+- OneSignal専用workerは `https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js` を `importScripts` で読み込む。既存PWA workerがある場合は、OneSignal公式セットアップの案内に従って別ディレクトリへ置き、Custom Codeの `OneSignal.init()` で `serviceWorkerPath` と `serviceWorkerParam.scope` を指定する。
+- 現行PWAのroot workerは維持し、OneSignal専用workerを `push/onesignal/OneSignalSDKWorker.js` に分離する。OneSignalの専用scopeはアプリのGitHub Pagesサブパスを基準に `push/onesignal/` とし、root scopeへの拡張やHTTPレスポンスヘッダー変更には依存しない。専用scopeでのSDK初期化・購読・通知受信はテスト端末で検証する。
 - 公式移行ガイド: https://github.com/OneSignal/OneSignal-Website-SDK/blob/main/MIGRATION_GUIDE.md
 
 ## 共通認証・Service Workerの統合設計メモ
 - `shared/auth.js` がFirebase認証状態と `students/{uid}` プロフィール確認を共通化しているため、OneSignalの `login(uid)` はプロフィール確認後の共通経路に置く。
 - ログアウトはFirebase `signOut` の前にOneSignal `logout()` を完了させる。既存のログアウト呼び出し元をすべて調査してから共通化し、未対応の経路を残さない。
 - `index.html` は共通 `requireUser` を経由せず認証状態を確認してホームへ遷移するため、ログイン状態の復元時に二重ログイン・アカウント切替が起きないかもテストする。
-- 現在の `service-worker.js` はclassic workerで、PWAのキャッシュ処理を担う。OneSignal v16の `OneSignalSDK.sw.js` を同じworkerへ `importScripts` する案をテストブランチで検証し、既存のinstall/activate/fetchやオフライン表示を維持する。検証前に本番workerは変更しない。
-- GitHub Pagesのプロジェクトサイトではアプリのscopeは通常リポジトリのサブパスになる。OneSignalの `serviceWorkerPath` / `serviceWorkerParam.scope` は `import.meta.url` 等からアプリルートを動的に解決し、ドメイン直下の `/` を固定指定しない。
+- 現在の `service-worker.js` はclassic workerで、PWAのキャッシュ処理を担う。OneSignal公式の既存PWA向け案内に従い、別scopeの専用worker `push/onesignal/OneSignalSDKWorker.js` を使用する。既存root workerのinstall/activate/fetchやオフライン表示は変更しない。専用scopeでのPush購読・受信を実機確認する。
+- GitHub PagesのプロジェクトサイトではアプリのURLにリポジトリのサブパスが含まれる。OneSignalの `serviceWorkerPath` / `serviceWorkerParam.scope` は `import.meta.url` 等からアプリルートを動的に解決し、`/attendance-system/` のようなドメイン直下以外の配置にも対応させる。
 - SDK初期化は行っても通知許可は自動要求しない。利用者本人の明示操作でのみ許可要求・購読を行う。
 
 ## ログイン・ログアウト経路の監査（2026-12-18）
