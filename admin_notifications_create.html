@@ -40,7 +40,7 @@ const PUSH_SELF_TEST_ONLY=true;
 let currentUser=null,students=[];
 function updateTargetInfo(){
  const target=$("targetSelect").value;
- if(target==="__all__"){$("recipientInfo").textContent="対象人数："+students.length+"人。全体配信は現在ロック中です。";send.disabled=true;}
+ if(target==="__all__"){$("recipientInfo").textContent="対象人数："+students.length+"人。"+(ALL_RECIPIENTS_ARMED?"全員宛ての準備が有効です。":"全体配信は現在ロック中です。");send.disabled=!ALL_RECIPIENTS_ARMED;}
  else{$("recipientInfo").textContent=target?"対象："+(students.find(x=>x.uid===target)?.name||"選択したユーザー"):"";send.disabled=!target;}
 }
 async function loadStudents(){
