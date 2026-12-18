@@ -4,7 +4,7 @@
 
 ## 0. 検証の境界
 
-- 対象は `feature/push-notifications-preparation` ブランチのみ。main / 公開サイトは変更しない。
+- 対象は `feature/onesignal-sdk-integration` ブランチのみ。main / 公開サイトは変更しない。
 - 最初のGAS検証は、Firebase認証・Firestore・OneSignalを呼ばない「応答確認専用」の最小Webアプリで行う。
 - Firebase IDトークン、OneSignal REST APIキー、実利用者UID、個人情報をテストHTML・URL・ログ・チャットへ貼り付けない。
 - OneSignalの実送信は、iframe通信とService Workerの検証が終わるまで行わない。
@@ -44,17 +44,18 @@
 - タイムアウトだけを理由に新しいrequestIdを発行しない。同じ論理通知の再試行では同じUUID v4を再利用する。
 - CORS回避、認証情報のURL埋め込み、postMessageの送信元チェック削除などで無理に接続しない。
 - iframe POSTそのものが実機で安定しない場合は、別の中継方式を再設計する。
-## 2. 既存Service Workerの確認
+## 2. Service Workerの分離確認
 
-OneSignalをまだ初期化せず、現在のPWAが登録しているworkerの状態だけを確認する。
+OneSignalをまだ初期化せず、現在のPWA workerと追加したOneSignal専用workerの配置を確認する。
 
-- 登録スクリプトが `service-worker.js` であること。
-- scopeがGitHub Pagesのプロジェクトサブパスに収まっていること。
-- 同じscopeに複数のworker登録ができていないこと。
+- 既存PWAの登録スクリプトが `service-worker.js` であること。
+- 既存PWA workerのscopeがGitHub Pagesのプロジェクトサブパスに収まっていること。
+- 既存PWA workerのファイル・キャッシュ名・install/activate/fetch処理を変更していないこと。
+- OneSignal専用workerが `push/onesignal/OneSignalSDKWorker.js` に配置され、公開URLから取得できること。
+- OneSignal専用workerが既存PWA workerと異なる `push/onesignal/` scopeを使う設計であること。
 - 画面遷移、オフライン時のキャッシュ表示、更新後の新worker有効化に既存の不具合がないこと。
-- 検証前に本番のworkerへOneSignalの `importScripts` を追加しない。
 
-OneSignal統合のテスト時は、既存workerのキャッシュ処理・install・activate・fetchを維持したまま、pushイベント処理が共存できるかを確認する。別の同一scope workerを追加しない。
+OneSignal公式の既存PWA向け案内では、既存workerと競合させないためOneSignal workerをサブディレクトリへ分離できる。今回もこの方式を採用し、既存root workerへOneSignalの `importScripts` を追加しない。OneSignal SDKの `serviceWorkerPath` と `serviceWorkerParam.scope` はGitHub Pagesのアプリサブパスを含む正確なURLに設定する。専用scopeで購読・受信が成立するかは実機で確認する。
 
 ## 3. OneSignalの端末登録・受信テスト（前段階合格後のみ）
 
