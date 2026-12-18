@@ -1,18 +1,17 @@
 /**
- * OneSignal Push Sender for Google Apps Script (preparation draft).
- * requestId must be one stable UUIDv4 per logical send and reused for retries.
+ * OneSignal Push Sender for Google Apps Script.
+ * The browser submits a hidden-iframe POST and reads the result from Firestore.
+ * requestId is one stable UUIDv4 per logical send and must be reused for retries.
+ *
  * Required Script Properties:
  * FIREBASE_API_KEY, FIREBASE_PROJECT_ID, ONESIGNAL_APP_ID, ONESIGNAL_REST_API_KEY
- *
- * Do not deploy until the test checklist in docs/apps-script-push-setup.md is complete.
+ * Deploy only after the device-test checklist is complete.
  */
-const APP_ORIGIN = "https://81st100hikitsugi.github.io";
 const MAX_TITLE_LENGTH = 80;
 const MAX_MESSAGE_LENGTH = 500;
 const MAX_REQUEST_LENGTH = 10000;
 
 function doPost(e) {
-  let result;
   try {
     const raw = e && e.parameter && e.parameter.payload;
     if (!raw) throw new Error("REQUEST_MISSING");
@@ -23,13 +22,17 @@ function doPost(e) {
     } catch (_) {
       throw new Error("INVALID_JSON");
     }
-    if (!request || typeof request !== "object" || Array.isArray(request)) throw new Error("INVALID_REQUEST");
-    result = sendForVerifiedAdmin_(request);
+    if (!request || typeof request !== "object" || Array.isArray(request)) {
+      throw new Error("INVALID_REQUEST");
+    }
+    sendForVerifiedAdmin_(request);
   } catch (error) {
     console.error("Push request failed:", safeErrorCode_(error));
-    result = { ok: false, code: safeErrorCode_(error) };
   }
-  return createParentResponse_(result);
+
+  // The parent page does not trust or consume iframe messages. It observes
+  // the notification document in Firestore for the authoritative result.
+  return HtmlService.createHtmlOutput("<!doctype html><meta charset=\"utf-8\"><title>処理完了</title>");
 }
 
 function sendForVerifiedAdmin_(request) {
@@ -44,12 +47,13 @@ function sendForVerifiedAdmin_(request) {
   const title = String(request.title || "").trim();
   const message = String(request.message || "").trim();
   const requestId = String(request.requestId || "");
+  const notificationId = String(request.notificationId || "");
 
   if (!idToken || idToken.length > 5000) throw new Error("AUTH_REQUIRED");
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(targetUid)) throw new Error("INVALID_TARGET");
+  if (!/^[A-Za-z0-9_-]{1,150}$/.test(notificationId)) throw new Error("INVALID_NOTIFICATION_ID");
   if (!title || title.length > MAX_TITLE_LENGTH) throw new Error("INVALID_TITLE");
   if (!message || message.length > MAX_MESSAGE_LENGTH) throw new Error("INVALID_MESSAGE");
-  // OneSignal requires UUIDv4. The caller must reuse this ID for retries of the same logical send.
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
     throw new Error("INVALID_REQUEST_ID");
   }
@@ -65,20 +69,79 @@ function sendForVerifiedAdmin_(request) {
   if (users[0].disabled === true) throw new Error("ACCOUNT_DISABLED");
   const adminUid = String(users[0].localId);
 
-  // Firestore Rules authorize the caller's own profile read and admin access to the target.
   const adminProfile = getStudentProfile_(projectId, adminUid, idToken);
   if (!adminProfile || adminProfile.isAdmin !== true) throw new Error("ADMIN_REQUIRED");
   const targetProfile = getStudentProfile_(projectId, targetUid, idToken);
   if (!targetProfile) throw new Error("TARGET_NOT_FOUND");
 
+  // Bind the request to the exact Firestore notification created by this admin.
+  // This prevents using a valid admin token to update an unrelated notification.
+  const notification = getNotification_(projectId, notificationId, idToken);
+  if (!notification) throw new Error("NOTIFICATION_NOT_FOUND");
+  if (notification.target !== targetUid || notification.pushRequestId !== requestId) {
+    throw new Error("NOTIFICATION_MISMATCH");
+  }
+
+  // Mark as in progress before calling OneSignal. Status is read from Firestore,
+  // so no postMessage/source-window assumptions are required.
+  updateNotificationStatus_(projectId, notificationId, idToken, {
+    pushStatus: "sending",
+    pushCode: "SENDING",
+    pushProviderId: ""
+  });
+
+  try {
+    enforceRateLimit_(adminUid);
+
+    const payload = {
+      app_id: oneSignalAppId,
+      target_channel: "push",
+      include_aliases: { external_id: [targetUid] },
+      headings: { ja: title, en: title },
+      contents: { ja: message, en: message },
+      idempotency_key: requestId
+    };
+    const pushResponse = UrlFetchApp.fetch("https://api.onesignal.com/notifications", {
+      method: "post", contentType: "application/json",
+      headers: { Authorization: "Key " + oneSignalKey },
+      payload: JSON.stringify(payload), muteHttpExceptions: true
+    });
+    const status = pushResponse.getResponseCode();
+    let responseData = {};
+    try { responseData = JSON.parse(pushResponse.getContentText()); } catch (_) {}
+    if (status < 200 || status >= 300) throw new Error("PUSH_PROVIDER_ERROR");
+    if (!responseData.id) throw new Error("PUSH_PROVIDER_NO_ID");
+
+    // "accepted" means OneSignal accepted the API request; it does not prove
+    // that a particular device displayed the notification.
+    const noRecipients = typeof responseData.recipients === "number" && responseData.recipients === 0;
+    updateNotificationStatus_(projectId, notificationId, idToken, {
+      pushStatus: noRecipients ? "no_device" : "accepted",
+      pushCode: noRecipients ? "NO_SUBSCRIBED_DEVICE" : "ACCEPTED_BY_ONESIGNAL",
+      pushProviderId: String(responseData.id)
+    });
+  } catch (error) {
+    const code = safeErrorCode_(error);
+    try {
+      updateNotificationStatus_(projectId, notificationId, idToken, {
+        pushStatus: "failed",
+        pushCode: code,
+        pushProviderId: ""
+      });
+    } catch (statusError) {
+      console.error("Could not persist push failure status:", safeErrorCode_(statusError));
+    }
+    throw error;
+  }
+}
+
+function enforceRateLimit_(adminUid) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) throw new Error("BUSY");
   try {
     const cache = CacheService.getScriptCache();
-    // This cache-based limit is a best-effort operational guard, not a security boundary:
-    // Apps Script CacheService may evict entries before their expiration.
-    // Do not block repeated requestIds locally: OneSignal idempotency_key must receive
-    // the same UUIDv4 on a retry so it can return the original result without re-sending.
+    // Best-effort operational guard only; CacheService may evict entries early.
+    // Firebase token/admin checks and Firestore Rules are the actual authority.
     const rateKey = "rate_" + sha256_(adminUid);
     const current = Number(cache.get(rateKey) || "0");
     if (current >= 20) throw new Error("RATE_LIMITED");
@@ -86,32 +149,10 @@ function sendForVerifiedAdmin_(request) {
   } finally {
     lock.releaseLock();
   }
-
-  const payload = {
-    app_id: oneSignalAppId,
-    target_channel: "push",
-    include_aliases: { external_id: [targetUid] },
-    headings: { ja: title, en: title },
-    contents: { ja: message, en: message },
-    idempotency_key: requestId
-  };
-  const pushResponse = UrlFetchApp.fetch("https://api.onesignal.com/notifications", {
-    method: "post", contentType: "application/json",
-    headers: { Authorization: "Key " + oneSignalKey },
-    payload: JSON.stringify(payload), muteHttpExceptions: true
-  });
-  const status = pushResponse.getResponseCode();
-  let responseData = {};
-  try { responseData = JSON.parse(pushResponse.getContentText()); } catch (_) {}
-  if (status < 200 || status >= 300) throw new Error("PUSH_PROVIDER_ERROR");
-  if (!responseData.id) return { ok: false, code: "NO_SUBSCRIBED_DEVICE" };
-  return { ok: true, code: "SENT", notificationId: String(responseData.id) };
 }
 
 function getStudentProfile_(projectId, uid, idToken) {
-  const url = "https://firestore.googleapis.com/v1/projects/" +
-    encodeURIComponent(projectId) + "/databases/(default)/documents/students/" +
-    encodeURIComponent(uid);
+  const url = firestoreDocumentUrl_(projectId, "students/" + uid);
   const response = UrlFetchApp.fetch(url, {
     method: "get", headers: { Authorization: "Bearer " + idToken },
     muteHttpExceptions: true
@@ -122,13 +163,44 @@ function getStudentProfile_(projectId, uid, idToken) {
   return { isAdmin: !!(fields.isAdmin && fields.isAdmin.booleanValue === true) };
 }
 
-function createParentResponse_(result) {
-  const safe = JSON.stringify(result).replace(/</g, "\\u003c");
-  const html = '<!doctype html><meta charset="utf-8"><script>' +
-    'parent.postMessage({type:"push-sender-result",result:' + safe + '},"' +
-    APP_ORIGIN + '");</script>';
-  return HtmlService.createHtmlOutput(html)
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+function getNotification_(projectId, notificationId, idToken) {
+  const response = UrlFetchApp.fetch(firestoreDocumentUrl_(projectId, "notifications/" + notificationId), {
+    method: "get", headers: { Authorization: "Bearer " + idToken },
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() === 404) return null;
+  if (response.getResponseCode() !== 200) throw new Error("NOTIFICATION_READ_FAILED");
+  const fields = (JSON.parse(response.getContentText()).fields || {});
+  return {
+    target: fields.target && fields.target.stringValue || "",
+    pushRequestId: fields.pushRequestId && fields.pushRequestId.stringValue || ""
+  };
+}
+
+function updateNotificationStatus_(projectId, notificationId, idToken, status) {
+  const url = firestoreDocumentUrl_(projectId, "notifications/" + notificationId) +
+    "?updateMask.fieldPaths=pushStatus&updateMask.fieldPaths=pushCode" +
+    "&updateMask.fieldPaths=pushProviderId&updateMask.fieldPaths=pushUpdatedAt";
+  const fields = {
+    pushStatus: { stringValue: status.pushStatus },
+    pushCode: { stringValue: status.pushCode },
+    pushProviderId: { stringValue: status.pushProviderId || "" },
+    pushUpdatedAt: { timestampValue: new Date().toISOString() }
+  };
+  const response = UrlFetchApp.fetch(url, {
+    method: "patch",
+    contentType: "application/json",
+    headers: { Authorization: "Bearer " + idToken },
+    payload: JSON.stringify({ fields: fields }),
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() !== 200) throw new Error("STATUS_WRITE_FAILED");
+}
+
+function firestoreDocumentUrl_(projectId, documentPath) {
+  return "https://firestore.googleapis.com/v1/projects/" +
+    encodeURIComponent(projectId) + "/databases/(default)/documents/" +
+    documentPath.split("/").map(encodeURIComponent).join("/");
 }
 
 function requiredProperty_(props, name) {
