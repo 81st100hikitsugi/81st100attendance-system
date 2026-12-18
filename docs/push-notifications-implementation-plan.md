@@ -119,3 +119,13 @@
 - 料金・上限は変更され得るため、実際にアプリを作成する直前に公式料金表を再確認する。
 - 公式料金表: https://onesignal.com/pricing/
 - 公式Freeプラン変更説明: https://onesignal.com/blog/whats-changing-on-onesignals-free-plan/
+
+## OneSignalページSDK・利用者の明示登録（2026-12-18）
+
+- `shared/onesignal.js` を追加し、OneSignal Web SDK v16の初期化、明示的な通知許可、Firebase UIDとの紐づけ、ログアウト解除を共通化した。
+- SDKは認証後に非同期で初期化し、Firebaseの通知一覧や画面表示を待たせない。SDK/CDNが利用できない場合も既存Firestore通知は継続する。
+- 通知許可は通知一覧ページの「この端末で通知を有効にする」ボタンを押した場合だけ要求する。ページ表示だけでは許可ダイアログを出さない。
+- OneSignalのPushSubscriptionがoptedInのときだけFirebase UIDをexternal_idとして紐づける。別アカウントでログインした場合、購読していなければ以前のOneSignalログインを解除する。
+- 共通 `logout()` はFirebase signOutより前にOneSignal logoutを試みる。OneSignal側で失敗してもFirebaseログアウトを止めない。
+- GitHub Pagesのプロジェクトサブパスに対応するよう、worker URLとscopeは `import.meta.url` を基準に解決する。
+- この変更は準備ブランチ内の静的実装。SDKの実機初期化、専用workerの登録、通知許可、UID紐づけ、ログアウト切替、iPad Edge PWAでの受信は未検証。本番送信URLは空欄のまま。
