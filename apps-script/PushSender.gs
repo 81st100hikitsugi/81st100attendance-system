@@ -4,7 +4,7 @@
  * requestId is one stable UUIDv4 per logical send and must be reused for retries.
  *
  * Required Script Properties:
- * FIREBASE_API_KEY, FIREBASE_PROJECT_ID, ONESIGNAL_APP_ID, ONESIGNAL_REST_API_KEY
+ * FIREBASE_API_KEY, FIREBASE_PROJECT_ID, ONESIGNAL_APP_ID, ONESIGNAL_REST_API_KEY, PUSH_SENDING_ENABLED
  * Deploy only after the device-test checklist is complete.
  */
 const MAX_TITLE_LENGTH = 80;
