@@ -51,10 +51,20 @@
       if (!event.data || event.data.type !== "apps-script-frame-probe") return;
       const nonceMatches = event.data.nonce === expectedNonce;
       const sourceMatches = event.source === expectedSource;
+      let sourceParentMatchesOuterIframe = false;
+      let sourceParentCheck = "unavailable";
+      try {
+        sourceParentMatchesOuterIframe = !!event.source && event.source.parent === expectedSource;
+        sourceParentCheck = "checked";
+      } catch (_) {
+        sourceParentCheck = "blocked";
+      }
       const report = {
         received: true,
         origin: event.origin,
         sourceMatchesOuterIframe: sourceMatches,
+        sourceParentMatchesOuterIframe: sourceParentMatchesOuterIframe,
+        sourceParentCheck: sourceParentCheck,
         nonceMatches: nonceMatches,
         destinationRequested: document.getElementById("destination").value,
         destinationReported: event.data.destination
