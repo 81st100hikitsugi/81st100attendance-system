@@ -1,0 +1,37 @@
+# Google Apps Script 設定メモ（準備用）
+
+このファイルは送信処理の試作です。まだデプロイ・本番接続しないでください。
+
+## 設計
+- ブラウザからApps Scriptへは隠しiframeのフォームPOSTを使う想定です。Apps ScriptのHTML応答が親画面へpostMessageで結果を返します。通常のfetch/CORSには依存しません。
+- Apps ScriptはFirebase IDトークンをIdentity Toolkitのaccounts:lookupで検証します。
+- 送信者と対象者のstudents/{uid}を、送信者のIDトークンでFirestore REST APIから取得します。既存Firestore Security Rulesの管理者権限を通過しない限り送信できません。
+- Firebaseサービスアカウント秘密鍵は不要です。Firestoreへのアクセスは検証済み利用者のIDトークンで行います。
+- OneSignal REST APIキーはApps Scriptのスクリプトプロパティにのみ保存します。
+- 送信先はOneSignalのinclude_aliases.external_idでFirebase UIDを指定します。
+
+## スクリプトプロパティ
+Apps Scriptの「プロジェクトの設定」→「スクリプト プロパティ」に設定します。
+
+| 名前 | 値 |
+|---|---|
+| FIREBASE_API_KEY | Firebase Web API Key（公開設定値） |
+| FIREBASE_PROJECT_ID | attendance-system-eb7d1 |
+| ONESIGNAL_APP_ID | OneSignal App ID |
+| ONESIGNAL_REST_API_KEY | OneSignal REST API Key（秘密情報） |
+
+## デプロイ前の確認
+1. OneSignal側でWeb PushサイトURLを https://81st100hikitsugi.github.io に設定する。
+2. Apps Scriptを「ウェブアプリ」としてデプロイする。実行ユーザーはスクリプト所有者、アクセス権は「全員」。公開URL自体は秘密ではないが、Firebase IDトークンと管理者判定が必須。
+3. Apps Scriptのコードを第三者と共有しない。REST APIキーをソースコード・GitHub・画面へ貼り付けない。
+4. APP_ORIGINを本番ページのoriginと一致させる。
+5. 隠しiframeの応答とpostMessageが実ブラウザで機能するか、テスト用OneSignalアプリで検証する。
+6. 既存のService WorkerとOneSignal Web SDKの統合方式を公式仕様に沿って確定する。別のroot scope Service Workerを追加して既存workerを置き換えない。
+7. 利用者本人が通知を許可した端末だけに届くこと、ログアウト時にOneSignalのユーザー紐づけを解除・切替することを確認する。
+
+## 未解決・未検証
+- 現状は管理者が通知作成画面から1人に送る想定。既存Firestore通知保存とPush送信の成否は別々に表示する必要がある。
+- Apps Script側で1分あたり管理者20回の簡易制限とrequestIdの再送抑止を行う。これは強固な不正防止策の代替ではない。
+- IDトークンはリクエスト中にのみ使用し、保存・ログ出力しない。
+- 実送信テスト、OneSignal SDK初期化、端末登録、既存Service Workerとの統合は未実施。
+- この試作コードは静的レビューとテスト環境での検証が必要。本番利用可能と判断する前に、失敗時の再送・二重送信・権限剥奪直後の挙動を確認する。
