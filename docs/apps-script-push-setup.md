@@ -22,7 +22,7 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 
 ## デプロイ前の確認
 
-通信経路の診断（FrameProbe）は実施済みです。Apps Scriptから最上位ページへの応答到達は確認できましたが、イベントの送信元Windowは外側iframeと一致しませんでした。そのため、postMessageによる応答受信は採用せず、現在のbridgeは隠しiframeへのHTTPSフォームPOSTを起動にだけ使い、送信結果はFirestoreの状態記録で確認する方式です。FrameProbeのURLを実送信用URLとして使わないでください。
+通信経路の診断（FrameProbe）は実施済みです。OneSignal Web SDK v16のページ側初期化・端末登録UI・UID紐づけ・ログアウト解除処理も準備ブランチへ実装済みですが、実機検証はまだです。Apps Scriptから最上位ページへの応答到達は確認できましたが、イベントの送信元Windowは外側iframeと一致しませんでした。そのため、postMessageによる応答受信は採用せず、現在のbridgeは隠しiframeへのHTTPSフォームPOSTを起動にだけ使い、送信結果はFirestoreの状態記録で確認する方式です。FrameProbeのURLを実送信用URLとして使わないでください。
 
 次に必要なのは、実送信用コードを診断用とは別のApps Scriptプロジェクトへ配置し、テスト用OneSignalアプリと接続して、実際のフォームPOST・Firestore状態更新を検証することです。
 1. OneSignal側でWeb PushサイトURLを https://81st100hikitsugi.github.io に設定する。
@@ -38,16 +38,16 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 - Apps Script側で1分あたり管理者20回の簡易制限を行う。重複送信の抑止はOneSignalの `idempotency_key` に任せる。呼び出し側は論理的な1回の通知につきUUID v4を1つだけ生成し、タイムアウト後の再試行でも同じIDを再利用する。通知ごとにIDを作り直すと重複抑止にならない。
 - IDトークンはリクエスト中にのみ使用し、保存・ログ出力しない。
 - 停止済みFirebaseアカウントからの送信は拒否する。
-- 実送信テスト、OneSignal SDK初期化、端末登録、既存Service Workerとの統合は未実施。
+- 実送信テスト、OneSignal SDKの実機初期化、端末登録、既存Service Workerとの統合は未検証。ページ側のコードと専用workerファイルは準備ブランチに追加済み。
 - Apps Script iframe経路の診断用コードは `apps-script/FrameProbe.gs`。必ず独立したテスト用プロジェクトで実行し、実送信コードやAPIキーを設定しない。
 - OneSignalの通知作成APIはUUID v4形式の `idempotency_key` を受け付け、同じキーの重複要求を30日間抑止する仕様。送信処理を組み込む際は、Firestore通知ドキュメントの作成時にUUID v4を一度だけ発行して保存し、Push再試行でもその値を渡す。
 - この試作コードは静的レビューとテスト環境での検証が必要。本番利用可能と判断する前に、失敗時の再送・二重送信・権限剥奪直後の挙動を確認する。
 
-## 既存PWAへの統合方針（実装前の確認事項）
+## 既存PWAへの統合方針（準備ブランチ実装後の確認事項）
 - 現行の `service-worker.js` は通常のclassic Service Workerで、`addEventListener` を使う構成。OneSignal v16のworker SDKは `importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js")` で読み込む方式が公式移行ガイドに記載されている。
-- テストブランチで共存を確認するまでは、実際の `service-worker.js` に `importScripts` を追加しない。SDKのpushイベント処理と既存のinstall/activate/fetch処理が同一worker内で問題なく動くことを確認する。
+- 既存の `service-worker.js` にはOneSignalの `importScripts` を追加しない。OneSignal専用workerを `push/onesignal/OneSignalSDKWorker.js` に分離した。SDKのpushイベント処理と既存root workerのinstall/activate/fetch処理が別scopeで共存するか実機確認する。
 - OneSignal初期化時の `serviceWorkerPath` と `serviceWorkerParam.scope` は、アプリの配置先から動的に決める。GitHub Pagesのプロジェクトサイトではアプリがドメイン直下ではなくリポジトリ名のサブパスに置かれるため、`/` を固定値にしない。たとえば共通モジュールの `import.meta.url` を基準に `service-worker.js` のURLとアプリルートのpathnameを解決する。
-- ページ側のユーザー識別は共通認証処理に集約する。ログイン済みユーザーのプロフィール確認後に `await OneSignal.login(user.uid)`、ログアウト処理ではFirebaseの `signOut` より前に `await OneSignal.logout()` を実行する。ログアウト処理の呼び出し元を先に洗い出し、OneSignalだけ解除されずにFirebaseユーザーが切り替わる経路を残さない。
+- ページ側のユーザー識別は通知一覧ページで行う。ログイン済みユーザーのプロフィール確認後に購読済み端末だけ `OneSignal.login(user.uid)` で紐づける。共通ログアウト処理ではFirebaseの `signOut` より前に `OneSignal.logout()` を試みる。SDKを全ページで初期化しないことで通常ページへの影響を抑える。
 - SDKの初期化と通知許可要求は分ける。ページ表示時に許可ダイアログを自動表示せず、利用者が明示的に「通知を有効にする」を押したときだけ許可を求める。
 - `PUSH_SENDER_URL` は実送信用Apps Script WebアプリのURLを指す。診断用FrameProbe URLを指定しない。OneSignalのサイトURL・worker URL・scopeは、実際に公開されているPages URLと一致させる。
 
@@ -90,3 +90,10 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 
 料金・上限の確認先（作成直前にも再確認）：
 https://onesignal.com/pricing/
+
+## 準備ブランチのページSDK実装（2026-12-18）
+
+- `shared/onesignal.js` がWeb SDK v16を読み込み、GitHub Pagesのアプリサブパスに合わせた専用worker URL / scopeを指定する。
+- SDKは通知一覧ページでのみ初期化し、初期化には15秒のタイムアウトを設けた。失敗時もFirestore通知一覧を継続する。
+- 通知許可要求は利用者がボタンを押したときだけ行う。SDK準備完了まではボタンを無効にする。
+- SDK/CDN、Service Worker、通知許可、UID連携、ログアウト解除は実機で未検証。Apps Script Webアプリは未デプロイで、Push送信URLは空欄のまま。
