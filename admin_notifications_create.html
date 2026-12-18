@@ -72,7 +72,7 @@
 </div>
 
 <script type="module">
-  import {collection,getDocs,addDoc,doc,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+  import {collection,getDocs,addDoc,doc,onSnapshot,serverTimestamp,updateDoc} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
   import {db} from "./shared/firebase.js";
   import {requireAdmin} from "./shared/auth.js";
   import {mountAppShell} from "./shared/app-shell.js?v=20261120-10";
@@ -167,6 +167,14 @@
         $("statusMessage").textContent="通知一覧に登録しました。プッシュ通知の結果を確認中です...";
       }catch(error){
         console.error("Push request submission failed:",error);
+        finished=true;window.clearTimeout(statusTimer);unsubscribe();
+        try{
+          await updateDoc(statusRef,{
+            pushStatus:"failed",pushCode:"CLIENT_SUBMIT_FAILED",pushUpdatedAt:serverTimestamp()
+          });
+        }catch(statusError){
+          console.error("Could not save local submission failure:",statusError);
+        }
         $("statusMessage").textContent="通知一覧には登録済みですが、プッシュ通知の依頼を送れませんでした。";
       }
     }catch(error){
