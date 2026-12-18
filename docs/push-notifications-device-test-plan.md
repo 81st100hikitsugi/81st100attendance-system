@@ -109,3 +109,9 @@ OneSignal統合のテスト時は、既存workerのキャッシュ処理・insta
 - OneSignal APIが受付けた後、Firestoreへの `accepted` 状態書き込みが失敗した場合、`failed` に置き換わらず `sending` が残る可能性がある。
 - この場合は送信失敗と断定せず「結果未確定」として扱い、OneSignal側の受付履歴を確認するまで同じ通知を新しいrequestIdで再送しない。
 - `no_device` も同様に、OneSignalの応答を取得できたこととFirestore状態保存が完了したことを分けて確認する。
+
+
+### 送信結果が不確定になるケース
+- OneSignalへの要求中に通信例外、またはHTTP 5xxが返った場合、画面・Firestoreでは「結果未確定」として扱われることを確認する。
+- この状態を「送信失敗」と表示して即時再送を促さないこと。
+- HTTP 4xxで明示的に拒否された場合は失敗として記録されること。
