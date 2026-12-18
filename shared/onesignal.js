@@ -2,19 +2,6 @@ const ONESIGNAL_APP_ID = "138101b2-b43c-4284-ad07-3a1041060b4d";
 const SDK_URL = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
 
 let oneSignalPromise = null;
-const LINKED_MARKER = "onesignal-user-linked";
-
-function hasLinkedMarker() {
-  try { return localStorage.getItem(LINKED_MARKER) === "1"; }
-  catch (_) { return false; }
-}
-
-function setLinkedMarker(value) {
-  try {
-    if (value) localStorage.setItem(LINKED_MARKER, "1");
-    else localStorage.removeItem(LINKED_MARKER);
-  } catch (_) { /* Storage may be unavailable; SDK operations still proceed. */ }
-}
 
 function loadOneSignal() {
   if (oneSignalPromise) return oneSignalPromise;
@@ -81,13 +68,11 @@ export async function syncOneSignalUser(uid) {
     const OneSignal = await loadOneSignal();
     if (OneSignal.User?.PushSubscription?.optedIn === true) {
       await OneSignal.login(uid);
-      setLinkedMarker(true);
       return true;
     }
     // Clear a previously linked account when this browser is now signed in
     // as a user who has not opted in on this device.
-    if (hasLinkedMarker()) await OneSignal.logout();
-    setLinkedMarker(false);
+    await OneSignal.logout();
     return false;
   } catch (error) {
     console.warn("OneSignalの初期化・ユーザー同期をスキップしました。", error);
@@ -103,17 +88,14 @@ export async function enableOneSignalForUser(uid) {
     return { enabled: false, reason: "not_opted_in" };
   }
   await OneSignal.login(uid);
-  setLinkedMarker(true);
   return { enabled: true };
 }
 
 export async function logoutOneSignal() {
-  if (!hasLinkedMarker()) return;
   try {
     // SDKは通常ページでは読み込まないため、ログアウト時に必要な場合だけ初期化する。
     const OneSignal = await loadOneSignal();
     await OneSignal.logout();
-    setLinkedMarker(false);
   } catch (error) {
     console.warn("OneSignalのログアウト解除を確認できませんでした。", error);
   }
