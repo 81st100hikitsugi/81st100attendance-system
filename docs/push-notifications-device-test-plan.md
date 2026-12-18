@@ -90,7 +90,7 @@ OneSignal統合のテスト時は、既存workerのキャッシュ処理・insta
 - 利用者へOneSignalへの端末情報送信を説明し、組織側の承認を得る。
 - 無料枠・各サービスの最新利用制限を再確認。
 
-現時点では、通信ブリッジ、OneSignal SDK初期化、端末登録、実送信はいずれも未検証です。`apps-script/FrameProbe.gs` と `apps-script/frame-probe-client.html` は通信経路を調べるためだけの診断用ファイルであり、実送信には使用しません。
+FrameProbeによるApps Script応答経路の診断は実施済みです。一方、現在の `shared/push-bridge.js` による実送信用フォームPOST、PushSender.gsの実行、Firestore状態更新、OneSignal SDK初期化、端末登録、実送信は未検証です。`apps-script/FrameProbe.gs` と `apps-script/frame-probe-client.html` は診断用であり、実送信には使用しません。
 
 
 ## 6. 公式仕様の確認先
