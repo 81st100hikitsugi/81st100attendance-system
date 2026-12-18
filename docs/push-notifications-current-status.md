@@ -36,7 +36,7 @@ Apps Scriptのコードは、停止スイッチが文字列 `true` 以外ならO
 ## GitHubの状態
 
 - `main` は変更していない。
-- `feature/onesignal-sdk-integration` は `main` より123コミット先行、遅れ0。
+- `feature/onesignal-sdk-integration` は `main` より124コミット先行、遅れ0。
 - 直近比較では通知関連16ファイルが変更対象。
 - この準備ではmainへのマージ、GitHub Pages公開、サイト側URL接続、通知送信を行っていない。
 - 2026-12-18時点でGitHub Actionsの当該コミットに紐づくpush workflow runは確認されていない。静的構文確認は以前に実施済みだが、ブラウザー・Apps Script実行・端末テストを意味しない。
