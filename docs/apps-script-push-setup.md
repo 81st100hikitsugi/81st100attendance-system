@@ -11,7 +11,7 @@
 - 既存のroot PWA worker：`service-worker.js`（置き換えない）
 - OneSignal専用worker：`push/onesignal/OneSignalSDKWorker.js`
 - 通知結果：Firestore `notifications/{notificationId}` の `pushStatus` 等を監視
-- 初回送信対象：管理者本人だけ（`PUSH_SELF_TEST_ONLY=true`）
+- 初回送信対象：管理者本人だけ（画面の `PUSH_SELF_TEST_ONLY=true` に加え、Apps Script側でも `targetUid === adminUid` を強制）
 - 課金：無料枠のみ
 
 ## Apps Scriptのスクリプトプロパティ
@@ -36,6 +36,7 @@ REST API KeyはApps ScriptのScript Propertiesにだけ保存します。GitHub�
 
 - 値が文字列 `true` 以外なら、OneSignal APIは呼ばず、通知状態を `disabled / SENDING_DISABLED` にします。
 - 値が文字列 `true` の場合に限り、OneSignalへの送信処理へ進みます。
+- さらにApps Script側で `targetUid` と認証済み管理者UIDの一致を強制します。ブラウザー側の表示制限だけではありません。
 - 送信準備中は `false` のままにします。今すぐ送信しないという今回の希望に対応するため、ここは変更しません。
 
 管理者画面は `disabled` を「プッシュ送信停止中」と表示します。Firestore通知一覧への登録と、プッシュ配信は別の処理です。
@@ -61,7 +62,7 @@ REST API KeyはApps ScriptのScript Propertiesにだけ保存します。GitHub�
 ## 本番での段階的な開始手順（後日）
 
 1. OneSignalのWeb PushサイトURLが `https://81st100hikitsugi.github.io` に設定されていることを確認する。
-2. Apps Scriptに最新の `PushSender.gs` を配置し、5つのScript Propertiesを確認する。特に `PUSH_SENDING_ENABLED=false`。
+2. Apps Scriptに最新の `PushSender.gs` を配置し、5つのScript Propertiesを確認する。特に `PUSH_SENDING_ENABLED=false`。コードを更新した場合は、Webアプリのデプロイ管理から新しいバージョンを反映する。
 3. Apps Scriptをウェブアプリとしてデプロイし、`/exec` URLを控える。
 4. GitHub側の変更をmainへ反映する前に、差分と既存PWA worker v92の影響を最終確認する。
 5. 公開後、管理者本人の端末だけでOneSignalの端末登録を行う。通知許可は本人がボタンを押したときだけ要求する。
