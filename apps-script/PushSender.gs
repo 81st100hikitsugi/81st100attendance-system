@@ -9,13 +9,20 @@
 const APP_ORIGIN = "https://81st100hikitsugi.github.io";
 const MAX_TITLE_LENGTH = 80;
 const MAX_MESSAGE_LENGTH = 500;
+const MAX_REQUEST_LENGTH = 10000;
 
 function doPost(e) {
   let result;
   try {
     const raw = e && e.parameter && e.parameter.payload;
     if (!raw) throw new Error("REQUEST_MISSING");
-    const request = JSON.parse(raw);
+    if (String(raw).length > MAX_REQUEST_LENGTH) throw new Error("REQUEST_TOO_LARGE");
+    let request;
+    try {
+      request = JSON.parse(raw);
+    } catch (_) {
+      throw new Error("INVALID_JSON");
+    }
     if (!request || typeof request !== "object" || Array.isArray(request)) throw new Error("INVALID_REQUEST");
     result = sendForVerifiedAdmin_(request);
   } catch (error) {
@@ -68,6 +75,8 @@ function sendForVerifiedAdmin_(request) {
   if (!lock.tryLock(5000)) throw new Error("BUSY");
   try {
     const cache = CacheService.getScriptCache();
+    // This cache-based limit is a best-effort operational guard, not a security boundary:
+    // Apps Script CacheService may evict entries before their expiration.
     // Do not block repeated requestIds locally: OneSignal idempotency_key must receive
     // the same UUIDv4 on a retry so it can return the original result without re-sending.
     const rateKey = "rate_" + sha256_(adminUid);
