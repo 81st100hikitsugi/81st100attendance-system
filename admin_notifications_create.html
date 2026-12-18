@@ -109,6 +109,7 @@
   send.addEventListener("click",async()=>{
     const title=$("titleInput").value.trim(),message=$("messageInput").value.trim(),target=$("targetSelect").value;
     if(!title||!message||!target){$("statusMessage").textContent="タイトル・本文・対象ユーザーをすべて入力してください。";return}
+    if(title.length>80||message.length>500){$("statusMessage").textContent="タイトルは80文字以内、本文は500文字以内で入力してください。";return}
     if(!currentUser){$("statusMessage").textContent="ログイン状態を確認できません。再読み込みしてください。";return}
     send.disabled=true;$("statusMessage").textContent="通知一覧に登録中...";
     try{
