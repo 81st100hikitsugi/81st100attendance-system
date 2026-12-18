@@ -18,7 +18,7 @@ function doPost(e) {
     if (request.diagnostic === "auth-only") {
       verifyAdminForDiagnostic_(request);
       console.log("AUTH_DIAGNOSTIC_OK");
-      return HtmlService.createHtmlOutput("<!doctype html><meta charset="utf-8"><title>認証確認完了</title>")
+      return HtmlService.createHtmlOutput('<!doctype html><meta charset="utf-8"><title>認証確認完了</title>')
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
     }
     sendForVerifiedAdmin_(request);
