@@ -45,3 +45,10 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 - ページ側のユーザー識別は共通認証処理に集約する。ログイン済みユーザーのプロフィール確認後に `await OneSignal.login(user.uid)`、ログアウト処理ではFirebaseの `signOut` より前に `await OneSignal.logout()` を実行する。ログアウト処理の呼び出し元を先に洗い出し、OneSignalだけ解除されずにFirebaseユーザーが切り替わる経路を残さない。
 - SDKの初期化と通知許可要求は分ける。ページ表示時に許可ダイアログを自動表示せず、利用者が明示的に「通知を有効にする」を押したときだけ許可を求める。
 - `APP_ORIGIN` はpostMessageの送信元照合に使うorigin（scheme + host）であり、GitHub Pagesのサブパスを含むページURLとは別。OneSignalのサイトURL・worker URL・scopeは、実際に公開されているPages URLと一致させる。
+
+## ログアウト経路の確認（2026-12-18）
+- 統合アプリの通常ログアウトボタンは home.html から shared/auth.js の共通 logout() を呼ぶように変更済み。OneSignal連携を実装する際は、Firebase signOut() より先に OneSignal.logout() をここへ追加する。
+- index.html の直接 signOut() は、ログイン後にユーザープロフィールが存在しない場合の後始末であり、OneSignalへのUID登録前に実行される。
+- 旧 learning-info-site/public/js/top.js / subject.js には旧Firebase SDKのログアウト処理が残る。現行の統合学習画面とは別系統なので、公開導線の確認後に整理要否を判断する。
+- shared/app-shell.js はログアウトを実行せず、各ページへログアウトURLを渡すだけ。tablet.html の匿名認証や旧 admin.html / user.html の認証監視は、通常ユーザーのOneSignal連携対象に含めない。
+- この監査はリポジトリ内のHTML/JavaScriptを対象にした静的確認。実ブラウザでのログアウト・アカウント切替テストは未実施。
