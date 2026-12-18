@@ -151,6 +151,7 @@
         }
       },error=>{
         console.error("Push status listener failed:",error);
+        finished=true;window.clearTimeout(statusTimer);unsubscribe();
         $("statusMessage").textContent="通知一覧には登録済みです。送信結果の確認に失敗しました。";
       });
 
