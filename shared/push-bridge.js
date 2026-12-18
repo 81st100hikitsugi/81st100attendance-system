@@ -3,8 +3,15 @@
  * The Firebase ID token is sent only over HTTPS and is never logged or stored.
  */
 export function submitPushViaAppsScript({scriptUrl,idToken,recipients,title,message,requestId,batchId}) {
-  if (!scriptUrl || !idToken || !Array.isArray(recipients) || !recipients.length ||
-      !title || !message || !requestId || !batchId) throw new Error("通知送信に必要な情報が不足しています。");
+  const missing=[];
+  if(!scriptUrl) missing.push("Apps Script URL");
+  if(!idToken) missing.push("Firebase認証トークン");
+  if(!Array.isArray(recipients)||!recipients.length) missing.push("送信先一覧");
+  if(!title) missing.push("タイトル");
+  if(!message) missing.push("本文");
+  if(!requestId) missing.push("requestId");
+  if(!batchId) missing.push("batchId");
+  if(missing.length) throw new Error("必須項目不足: "+missing.join("、"));
   let endpoint;
   try { endpoint = new URL(scriptUrl); } catch (_) { throw new Error("Apps ScriptのURLが正しくありません。"); }
   if (endpoint.protocol !== "https:" || endpoint.hostname !== "script.google.com" ||
