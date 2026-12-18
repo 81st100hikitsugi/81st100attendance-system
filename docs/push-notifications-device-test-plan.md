@@ -2,13 +2,17 @@
 
 この文書は、OneSignal SDKと端末登録UIの本番導入に向けた確認手順です。別テスト環境は作らず、管理者本人宛ての初回確認から段階的に進めます。Apps Script URLは未デプロイのため未設定です。
 
-## 0. 検証の境界
+## 0. 現在の作業範囲（送信準備・送信停止）
 
-- 対象は `feature/onesignal-sdk-integration` ブランチのみ。main / 公開サイトは変更しない。
-- 最初のGAS検証は、Firebase認証・Firestore・OneSignalを呼ばない「応答確認専用」の最小Webアプリで行う。
-- Firebase IDトークン、OneSignal REST APIキー、実利用者UID、個人情報をテストHTML・URL・ログ・チャットへ貼り付けない。
-- OneSignalの実送信は、iframe通信とService Workerの検証が終わるまで行わない。
-- iframeがブラウザに拒否された場合、セキュリティヘッダーを回避しようとせず、この方式を中止して別方式を再設計する。
+- 方針：別テスト環境を作らず、本番環境で段階的に確認する。ただし、現時点では通知を送信しない。
+- GitHub作業対象は `feature/onesignal-sdk-integration`。main・公開サイトはまだ変更しない。
+- GitHub側の `PUSH_SENDER_URL` は空欄のままにする。
+- Apps Script側の `PUSH_SENDING_ENABLED` は文字列 `false` にする。未設定も送信停止として扱う。これにより、万一Apps Script Webアプリが呼ばれてもOneSignal APIは呼ばれない。
+- 初回送信先は管理者本人だけに限定する `PUSH_SELF_TEST_ONLY=true` を維持する。
+- Apps Scriptの最新コードは `apps-script/PushSender.gs`。本番プロジェクト `PushSender-production` に反映する際は、秘密情報をチャット・GitHub・ソースコードに貼らない。
+- デプロイ・mainへのマージ・Pages公開・送信スイッチ有効化は別操作。現在はどれも実施しない。
+- 実機の購読・通知受信・iframe POST・Firestore状態更新は未検証。コード準備だけで送信成功とは判断しない。
+- 組織アカウントの権限や年齢要件が関係する操作は、権限を持つ組織管理者が行う。制限を回避しない。
 
 ## 1. Apps Script POST・Firestore状態確認
 
@@ -18,14 +22,14 @@
 - `event.source === iframe.contentWindow` と `event.source.parent === iframe.contentWindow` はどちらもfalse。したがってpostMessageを本番の応答経路には使わない。
 - 実送信ブリッジは応答メッセージを受け取らず、Apps ScriptがFirestoreの通知ドキュメントへ状態を書き込み、画面がonSnapshotで読む方式へ変更した。
 
-### 1-B. 実送信コードを接続する前の確認
+### 1-B. 今回の送信停止状態で準備する項目
 
-1. `apps-script/PushSender.gs` は診断用 `FrameProbe.gs` と別のApps Scriptプロジェクトに配置する。
-2. 実送信用プロジェクトには、テスト用OneSignalアプリの値だけをScript Propertiesへ設定する。REST APIキーはチャット・GitHub・HTMLへ貼らない。
-3. テスト用アカウントで作成したnotificationsドキュメントに、pushRequestId・target・title・messageが保存されることを確認する。
-4. テスト用OneSignalアプリを設定した後に限り、管理者画面からフォームPOSTを実行する。
-5. Firestore上でpushStatusがqueued → sending → accepted / no_device / failedへ変化することを確認する。
-6. acceptedはOneSignal APIの受付結果であり、端末への表示・到達と同じ意味ではないことを確認する。
+1. `PushSender-production` にGitHub準備ブランチの最新 `apps-script/PushSender.gs` を配置する。
+2. Script Propertiesの4つの既存値を再確認し、5つ目の `PUSH_SENDING_ENABLED=false` を追加する。REST APIキーは画面・チャット・GitHubへコピーしない。
+3. Apps Scriptをウェブアプリとしてデプロイする場合は、実行ユーザーをスクリプト所有者、アクセス権を「全員」とする。権限を持つ組織管理者が操作する。
+4. デプロイURLは控えるが、サイト側 `PUSH_SENDER_URL` にはまだ設定しない。
+5. Apps Scriptのコードが `PUSH_SENDING_ENABLED` の値が `true` 以外なら `disabled / SENDING_DISABLED` をFirestoreへ記録し、OneSignal APIを呼ばないことをコードレビューで確認する。
+6. 実際の通知作成・POST・OneSignal送信は、この準備段階では実施しない。
 
 ### 1-C. 合格条件
 
@@ -202,3 +206,12 @@ FrameProbeによるApps Script応答経路の診断は実施済みです。一�
 
 
 - 管理者画面ではHTMLのmaxlengthに加え、Firestoreへ保存する前にもタイトル80文字・本文500文字を検証する。ブラウザー側の入力制限を迂回した値でも、上限超過の通知レコードを作成しないことを確認する。
+
+
+## 送信停止状態の重要な確認
+
+- Apps Scriptに `PUSH_SENDING_ENABLED=false` を設定した状態では、OneSignal APIは呼び出されない。
+- `PUSH_SENDING_ENABLED` が未設定・false・その他の値の場合も送信停止となる。
+- `PUSH_SENDER_URL` が空欄ならブラウザーからApps ScriptへのPOST自体が行われない。
+- この二重の停止状態を維持したまま、コード・設定・デプロイ準備までを進める。
+- 実際に送信を始める時点でのみ、管理者が送信スイッチと接続URLの扱いを改めて確認する。
