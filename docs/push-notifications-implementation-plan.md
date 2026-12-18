@@ -159,3 +159,12 @@
 - Firestore REST APIはFirebase IDトークンをBearer認証として受け付け、Firebase IDトークンによるリクエストはFirestore Security Rulesで権限判定されることを公式資料で再確認。現在のApps Script設計はサービスアカウント鍵を使わず、このルール判定を通す。
 - URL Fetchの通常使用量は1通知あたり概ね7回、100通知/日で約700回/日と再計算。Google Apps Script個人アカウントの現行上限20,000回/日より十分小さい見込みだが、上限変更の可能性があるため運用開始時に再確認する。
 - これらは静的レビュー・設計確認。OneSignal実応答、Apps Scriptデプロイ、Firestore REST読み書き、実機通知、iPad Edge PWAは未検証。
+
+
+## ブラウザー許可とPush購読の明示的な分離（2026-12-18）
+
+- OneSignal v16の公式APIでは、`Notifications.requestPermission()` はブラウザーの通知許可を要求し、`User.PushSubscription.optIn()` はPush購読を開始する別APIである。
+- `shared/onesignal.js` の登録処理を修正し、利用者のボタン操作からブラウザー許可を要求し、許可状態が `granted` の場合だけ `optIn()` を実行する。
+- `optIn()` 後に `optedIn === true` を確認できた場合だけFirebase UIDをOneSignalへ紐づける。許可拒否・購読不成立時は紐づけない。
+- これはAPIの役割の違いを反映した静的修正。ブラウザー別の実際の購読成立は、分離したテスト環境で確認する。
+- 公式仕様: https://github.com/OneSignal/OneSignal-Website-SDK/blob/main/MIGRATION_GUIDE.md
