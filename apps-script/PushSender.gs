@@ -70,6 +70,11 @@ function sendForVerifiedAdmin_(request) {
 
   const adminProfile = getStudentProfile_(projectId, adminUid, idToken);
   if (!adminProfile || adminProfile.isAdmin !== true) throw new Error("ADMIN_REQUIRED");
+
+  // Server-side first-run restriction: never trust the browser-only target filter.
+  // This remains enforced until a separately reviewed rollout explicitly changes it.
+  if (targetUid !== adminUid) throw new Error("SELF_TEST_ONLY");
+
   const targetProfile = getStudentProfile_(projectId, targetUid, idToken);
   if (!targetProfile) throw new Error("TARGET_NOT_FOUND");
 
