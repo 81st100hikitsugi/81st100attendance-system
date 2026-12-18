@@ -104,3 +104,9 @@
 - OneSignal APIの結果判定とFirestoreへの結果書き込みを別のエラー処理に分離した。
 - OneSignalが受付けた後にFirestoreへの状態保存だけが失敗した場合、`failed` に上書きしない。通知ドキュメントは `sending` のまま残る可能性があり、これは「送信失敗」ではなく「結果未確定」として扱う。
 - この区別により、Firestore書き込み障害を理由に利用者へ誤った失敗表示を行い、安易な再送で重複通知を起こすリスクを減らす。
+
+
+### 2026-12-18: 不確定な送信結果の扱い
+- OneSignalへのHTTP要求中に通信例外が発生した場合、またはHTTP 5xxの場合は、受理・未受理を断定できないため `pushStatus=unknown` / `PROVIDER_RESULT_UNKNOWN` として記録する。
+- 明示的なHTTP 4xx拒否は `failed` / `PUSH_PROVIDER_REJECTED` とする。
+- `unknown` は自動再送しない。同一の `idempotency_key` を維持した照合・再試行設計を確立するまで、管理者による確認対象とする。
