@@ -6,6 +6,10 @@ let oneSignalPromise = null;
 function loadOneSignal() {
   if (oneSignalPromise) return oneSignalPromise;
 
+  // Once OneSignal.init() has started, do not start a second init in this
+  // page if the first attempt times out or rejects. Its internal side effects
+  // cannot be cancelled safely; a page reload is the clean retry boundary.
+  let initStarted = false;
   oneSignalPromise = new Promise((resolve, reject) => {
     if (!window.isSecureContext) {
       reject(new Error("OneSignal requires a secure context."));
@@ -31,7 +35,8 @@ function loadOneSignal() {
     window.OneSignalDeferred.push(async (OneSignal) => {
       // If this attempt already timed out, do not run a late init in parallel
       // with a later retry. The retry has its own queued callback.
-      if (settled) return;
+      if (settled || initStarted) return;
+      initStarted = true;
       try {
         await OneSignal.init({
           appId: ONESIGNAL_APP_ID,
@@ -61,7 +66,9 @@ function loadOneSignal() {
   // Prevent an unavailable third-party SDK from creating an unhandled rejection
   // when a page only needs Firebase notifications.
   oneSignalPromise.catch(() => {
-    oneSignalPromise = null;
+    // Retry only if init never began (for example, the SDK script failed).
+    // If init began, keep the rejected promise to prevent parallel init calls.
+    if (!initStarted) oneSignalPromise = null;
   });
   return oneSignalPromise;
 }
