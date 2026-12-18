@@ -50,46 +50,54 @@
   }
 </style>
 <meta name="robots" content="noindex, nofollow">
-<meta name="robots" content="noindex, nofollow">
 </head>
 
 <body class="app-shell-pending">
 <div class="container">
   <h2>通知作成</h2>
+  <p style="padding:10px;border-radius:6px;background:#fff4d6;color:#704d00;font-size:13px;line-height:1.6;">本番導入時の初回確認モード：送信先はログイン中の管理者本人だけに制限しています。</p>
   <p id="statusMessage">生徒一覧を読み込み中...</p>
 
   <label>タイトル</label>
-  <input type="text" id="titleInput" placeholder="例：遅刻について">
+  <input type="text" id="titleInput" maxlength="80" placeholder="例：遅刻について">
 
   <label>本文</label>
-  <textarea id="messageInput" placeholder="通知内容を入力してください"></textarea>
+  <textarea id="messageInput" maxlength="500" placeholder="通知内容を入力してください"></textarea>
 
   <label>対象生徒</label>
   <select id="targetSelect">
     <option value="">選択してください</option>
   </select>
 
-  <button class="button" id="sendBtn" type="button" disabled>通知を送信する</button>
+  <button class="button" id="sendBtn" type="button" disabled>通知一覧に登録する</button>
 </div>
 
 <script type="module">
-  import {collection,getDocs,addDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+  import {collection,getDocs,addDoc,doc,onSnapshot,serverTimestamp,updateDoc} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
   import {db} from "./shared/firebase.js";
   import {requireAdmin} from "./shared/auth.js";
   import {mountAppShell} from "./shared/app-shell.js?v=20261120-10";
+  import {submitPushViaAppsScript} from "./shared/push-bridge.js";
   const $=id=>document.getElementById(id);
   const send=$("sendBtn");
+  // 実際のPushSenderをデプロイした後に設定する。診断用URLは絶対に指定しない。
+  const PUSH_SENDER_URL="https://script.google.com/macros/s/AKfycbxxDZdOj68QrrUAfpCopPVrQ0nTt_qSqq11E9ijjArmQv0iBr6G151OSWI6vDR7WdnuhQ/exec";
+  // 初回の本番動作確認中は、誤配信防止のため管理者本人以外を選べない。
+  const PUSH_SELF_TEST_ONLY=true;
+  let currentUser=null;
   async function loadStudents(){
     const snapshot=await getDocs(collection(db,"students")),select=$("targetSelect");
     select.replaceChildren(new Option("選択してください",""));
-    snapshot.docs.sort((a,b)=>(a.data().name||"").localeCompare(b.data().name||"","ja")).forEach(entry=>{
+    const entries=PUSH_SELF_TEST_ONLY?snapshot.docs.filter(entry=>entry.id===currentUser?.uid):snapshot.docs;
+    entries.sort((a,b)=>(a.data().name||"").localeCompare(b.data().name||"","ja")).forEach(entry=>{
       const option=document.createElement("option");option.value=entry.id;option.textContent=entry.data().name||entry.id;select.append(option);
     });
-    $("statusMessage").textContent="送信先を選択してください。";
+    $("statusMessage").textContent=entries.length?"送信先を選択してください。":(PUSH_SELF_TEST_ONLY?"管理者本人のプロフィールが生徒一覧に見つかりません。本人宛ての確認はできません。":"送信先がありません。");
   }
   requireAdmin({
     loginUrl:"./index.html",deniedUrl:"./home.html",
-    onReady:async({profile})=>{
+    onReady:async({user,profile})=>{
+      currentUser=user;
       mountAppShell({active:"attendance",profile,homeHref:"./home.html",logoutUrl:"./index.html",links:[
         {id:"home",label:"ホーム",href:"./home.html"},
         {id:"attendance",label:"出勤",href:"./employee_home.html"},
@@ -100,16 +108,88 @@
     },
     onError:error=>{$("statusMessage").textContent=error.message||"管理者権限を確認できませんでした。"}
   });
+  // requireAdminの認証済みユーザーを送信時のIDトークン取得に使う。
+  // 通知一覧への登録は、Push接続が未設定でも従来どおり利用できる。
   send.addEventListener("click",async()=>{
     const title=$("titleInput").value.trim(),message=$("messageInput").value.trim(),target=$("targetSelect").value;
     if(!title||!message||!target){$("statusMessage").textContent="タイトル・本文・対象ユーザーをすべて入力してください。";return}
-    send.disabled=true;$("statusMessage").textContent="送信中...";
+    if(PUSH_SELF_TEST_ONLY&&target!==currentUser?.uid){$("statusMessage").textContent="初回確認中は管理者本人以外へ送信できません。";return}
+    if(title.length>80||message.length>500){$("statusMessage").textContent="タイトルは80文字以内、本文は500文字以内で入力してください。";return}
+    if(!currentUser){$("statusMessage").textContent="ログイン状態を確認できません。再読み込みしてください。";return}
+    send.disabled=true;$("statusMessage").textContent="通知一覧に登録中...";
     try{
-      await addDoc(collection(db,"notifications"),{title,message,target,date:serverTimestamp()});
-      $("statusMessage").textContent="通知を送信しました。";
+      // 1つの通知にUUID v4を1つだけ発行。再送時も同じIDを使う。
+      const pushRequestId=crypto.randomUUID();
+      const pushConfigured=Boolean(PUSH_SENDER_URL);
+      const notificationRef=await addDoc(collection(db,"notifications"),{
+        title,message,target,date:serverTimestamp(),pushRequestId,
+        pushStatus:pushConfigured?"queued":"not_configured",
+        pushCode:pushConfigured?"QUEUED":"NOT_CONFIGURED",
+        pushUpdatedAt:serverTimestamp()
+      });
       $("titleInput").value="";$("messageInput").value="";
-    }catch(error){console.error(error);$("statusMessage").textContent="通知を送信できませんでした。通信状態やアクセス権限を確認してください。"}
-    finally{send.disabled=false}
+
+      if(!pushConfigured){
+        $("statusMessage").textContent="通知一覧に登録しました。プッシュ通知の送信先はまだ設定されていません。";
+        return;
+      }
+
+      let finished=false;
+      const statusRef=doc(db,"notifications",notificationRef.id);
+      let unsubscribe=()=>{};
+      const statusTimer=window.setTimeout(()=>{
+        if(!finished)$("statusMessage").textContent="通知一覧には登録済みです。プッシュ通知の結果をまだ確認できません。通知一覧で状態を確認してください。";
+      },60000);
+      unsubscribe=onSnapshot(statusRef,snapshot=>{
+        if(!snapshot.exists())return;
+        const data=snapshot.data();
+        if(data.pushStatus==="sending"){
+          $("statusMessage").textContent="通知一覧に登録しました。プッシュ通知を送信中です...";
+        }else if(data.pushStatus==="accepted"){
+          finished=true;window.clearTimeout(statusTimer);unsubscribe();
+          $("statusMessage").textContent="OneSignalが送信要求を受け付けました（端末への到達は未確認です）。";
+        }else if(data.pushStatus==="disabled"){
+          finished=true;window.clearTimeout(statusTimer);unsubscribe();
+          $("statusMessage").textContent="通知一覧には登録済みです。プッシュ送信は停止中のため、端末への送信は行っていません。";
+        }else if(data.pushStatus==="no_device"){
+          finished=true;window.clearTimeout(statusTimer);unsubscribe();
+          $("statusMessage").textContent="通知一覧には登録済みですが、受信可能な端末が見つかりませんでした。";
+        }else if(data.pushStatus==="failed"){
+          finished=true;window.clearTimeout(statusTimer);unsubscribe();
+          $("statusMessage").textContent="通知一覧には登録済みですが、プッシュ通知の送信に失敗しました（"+String(data.pushCode||"不明")+")。";
+        }else if(data.pushStatus==="unknown"){
+          finished=true;window.clearTimeout(statusTimer);unsubscribe();
+          $("statusMessage").textContent="通知一覧には登録済みです。プッシュ通知の送信結果を確定できませんでした。重複防止のため自動再送はしていません。管理者による確認が必要です。";
+        }
+      },error=>{
+        console.error("Push status listener failed:",error);
+        finished=true;window.clearTimeout(statusTimer);unsubscribe();
+        $("statusMessage").textContent="通知一覧には登録済みです。送信結果の確認に失敗しました。";
+      });
+
+      try{
+        const idToken=await currentUser.getIdToken();
+        submitPushViaAppsScript({
+          scriptUrl:PUSH_SENDER_URL,idToken,targetUid:target,title,message,
+          requestId:pushRequestId,notificationId:notificationRef.id
+        });
+        $("statusMessage").textContent="通知一覧に登録しました。プッシュ通知の結果を確認中です...";
+      }catch(error){
+        console.error("Push request submission failed:",error);
+        finished=true;window.clearTimeout(statusTimer);unsubscribe();
+        try{
+          await updateDoc(statusRef,{
+            pushStatus:"failed",pushCode:"CLIENT_SUBMIT_FAILED",pushUpdatedAt:serverTimestamp()
+          });
+        }catch(statusError){
+          console.error("Could not save local submission failure:",statusError);
+        }
+        $("statusMessage").textContent="通知一覧には登録済みですが、プッシュ通知の依頼を送れませんでした。";
+      }
+    }catch(error){
+      console.error(error);
+      $("statusMessage").textContent="通知を登録できませんでした。通信状態やアクセス権限を確認してください。";
+    }finally{send.disabled=false}
   });
 </script>
 
