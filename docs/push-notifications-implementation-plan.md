@@ -56,3 +56,10 @@
 - OneSignalの移行ガイドは、worker側に `importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js")` を読み込む方法と、`serviceWorkerPath` / `serviceWorkerParam` によるカスタムworker指定を案内している。
 - このサイトはすでにroot scopeの `service-worker.js` を使っているため、別のroot scope workerを新規登録すると競合する可能性がある。既存workerへOneSignal処理を統合し、OneSignal初期化時もそのworkerを指定する方針が有力。ただし実ブラウザでの共存確認は未実施なので、現時点では既存workerを変更しない。
 - 通知許可の要求はページ表示直後に自動実行せず、利用者が「通知を有効にする」操作をしたときだけ行う。
+
+## OneSignal Web SDK v16の公式移行情報を反映
+- v16のページSDKは `https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js` を読み込み、`OneSignalDeferred.push(async (OneSignal) => { await OneSignal.init({...}); })` で初期化する。
+- v16では端末IDの旧方式ではなく、Firebase UIDを `OneSignal.login(uid)` でexternal_idとして紐づけ、ログアウト時は `OneSignal.logout()` を使う。
+- Service Workerは `https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js` を読み込む。OneSignalの移行ガイドは、既存のカスタムworkerを使う場合に `serviceWorkerPath` と `serviceWorkerParam` を `OneSignal.init()` の設定として指定する方式を案内している。
+- 現行PWAのroot workerを維持する必要があるため、OneSignal専用workerを別途root scopeで登録しない。OneSignal SDKが既存workerと同一登録を正しく再利用できる構成をテスト用アプリで検証してから実装する。GitHub PagesではHTTPレスポンスヘッダーを自由に設定できないため、サブディレクトリworkerにroot scopeを許可する方式には依存しない。
+- 公式移行ガイド: https://github.com/OneSignal/OneSignal-Website-SDK/blob/main/MIGRATION_GUIDE.md
