@@ -81,7 +81,7 @@
 - OneSignal初期化・UID連携・明示的な通知許可UIは準備ブランチに実装済み。通知一覧ページだけでSDKを初期化し、15秒で初期化タイムアウトとして扱う。実機での動作は未検証。
 
 ## 送信中継の追加確認（2026-12-18）
-- Apps ScriptのURL Fetch上限は個人アカウントで20,000回/日。現行案は1通知につき概ね4回のURL Fetchを行うため、100通知/日なら約400回/日が目安。上限は変更され得るため導入前に再確認する。
+- Apps ScriptのURL Fetch上限は個人アカウントで20,000回/日。現行案は通常1通知につき概ね7回のURL Fetch（Firebase Auth照合1回、プロフィール取得2回、通知取得1回、送信中状態の更新1回、OneSignal送信1回、最終状態の更新1回）を行うため、100通知/日なら約700回/日が目安。上限は変更され得るため導入前に再確認する。
 - FrameProbeではApps Scriptから最上位ページへの応答到達を確認したが、event.sourceは外側iframeと一致しなかった。postMessage応答方式は採用せず、現在のbridgeは隠しiframeへのHTTPSフォームPOSTのみを起動し、Firestore状態記録を結果経路にする。
 - FrameProbeの診断は完了しているが、実送信用PushSender.gsによるフォームPOST、Firebase IDトークン検証、Firestore状態更新は未検証。ALLOWALL指定だけで各ブラウザのiframe動作が保証されるわけではないため、実送信用コードを別のApps Scriptプロジェクトで実機確認する。
 - Apps Script受信処理には10,000文字の入力上限とJSON形式チェックを追加した。CacheServiceの回数制限は早期消去される可能性があるため補助的な負荷抑制とし、認証・管理者権限の検証の代わりにはしない。
