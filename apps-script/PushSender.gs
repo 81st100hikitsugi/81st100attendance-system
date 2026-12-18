@@ -112,14 +112,21 @@ function sendForVerifiedAdmin_(request) {
     let responseData = {};
     try { responseData = JSON.parse(pushResponse.getContentText()); } catch (_) {}
     if (status < 200 || status >= 300) throw new Error("PUSH_PROVIDER_ERROR");
-    if (!responseData.id) throw new Error("PUSH_PROVIDER_NO_ID");
 
-    // "accepted" means OneSignal accepted the API request; it does not prove
-    // that a particular device displayed the notification.
-    const noRecipients = typeof responseData.recipients === "number" && responseData.recipients === 0;
+    // OneSignal may return HTTP 200 with an empty id when no subscribed
+    // recipient matches. A non-empty id means the API accepted the request,
+    // not that a device displayed the notification.
+    if (!responseData.id) {
+      updateNotificationStatus_(projectId, notificationId, idToken, {
+        pushStatus: "no_device",
+        pushCode: "NO_SUBSCRIBED_DEVICE",
+        pushProviderId: ""
+      });
+      return;
+    }
     updateNotificationStatus_(projectId, notificationId, idToken, {
-      pushStatus: noRecipients ? "no_device" : "accepted",
-      pushCode: noRecipients ? "NO_SUBSCRIBED_DEVICE" : "ACCEPTED_BY_ONESIGNAL",
+      pushStatus: "accepted",
+      pushCode: "ACCEPTED_BY_ONESIGNAL",
       pushProviderId: String(responseData.id)
     });
   } catch (error) {
