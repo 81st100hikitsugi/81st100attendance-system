@@ -45,3 +45,13 @@ OneSignal公式の現行Web SDKセットアップでは、既存PWAがService Wo
 - OneSignal SDK初期化、端末登録、通知許可要求、実送信は未実施。
 - 本番Apps Scriptのデプロイ、`PUSH_SENDER_URL` の設定、mainへのマージ、GitHub Pagesへの公開は行わない。
 - iPad Edge PWAでのWeb Push対応は未確認であり、対応済みと扱わない。
+
+## 追加の再確認（2026-12-18）
+
+- 現在の準備ブランチでは、既存のroot worker自体はOneSignal SDKを読み込んでいない。OneSignal専用workerは引き続き `push/onesignal/OneSignalSDKWorker.js` に分離されている。
+- ただし、root workerファイルがmainから一切変更されていないという意味ではない。準備ブランチでは既存PWA側のキャッシュ名が `attendance-system-v92` へ更新され、`shared/push-bridge.js` が事前キャッシュ対象に追加されている。OneSignal workerをroot workerへ統合した変更ではない。
+- `shared/onesignal.js` のworker URLとscopeは、同ファイルの `import.meta.url` からアプリルートを解決し、GitHub Pagesのリポジトリサブパス配下 `push/onesignal/` を指定する。
+- Firestoreルール上、管理者は送信先の `students/{uid}` を読み取れ、通知の作成・更新もできる。一般ユーザーは自分宛て通知のみ読める。Apps Scriptの管理者確認と通知ドキュメント照合の前提に整合している。
+- `shared/push-bridge.js` はHTTPSのGoogle Apps Script WebアプリURLだけを受け付け、iframe応答やpostMessageを利用しない。送信結果はFirestore状態で確認する。
+- 静的確認では上記の分離と権限設計を確認したが、OneSignal SDKの初期化、専用workerの登録・購読、Apps Scriptの実送信、Firestore状態更新、端末への表示は依然として未検証。
+- 本番のroot worker・GitHub Pages・Apps Scriptは変更していない。検証には本番と分離した公開先または組織管理者が用意したテスト環境が必要。
