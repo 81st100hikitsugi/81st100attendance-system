@@ -12,6 +12,17 @@ function loadOneSignal() {
       return;
     }
 
+    let settled = false;
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(initTimeout);
+      callback(value);
+    };
+    const initTimeout = window.setTimeout(() => {
+      finish(reject, new Error("OneSignal initialization timed out."));
+    }, 15000);
+
     const appRoot = new URL("../", import.meta.url);
     const workerPath = new URL("push/onesignal/OneSignalSDKWorker.js", appRoot);
     const workerScope = new URL("push/onesignal/", appRoot);
@@ -24,9 +35,9 @@ function loadOneSignal() {
           serviceWorkerPath: workerPath.pathname,
           serviceWorkerParam: { scope: workerScope.pathname }
         });
-        resolve(OneSignal);
+        finish(resolve, OneSignal);
       } catch (error) {
-        reject(error);
+        finish(reject, error);
       }
     });
 
@@ -38,7 +49,7 @@ function loadOneSignal() {
       script.dataset.onesignalPageSdk = "true";
       script.onerror = () => {
         script.remove();
-        reject(new Error("OneSignal SDK could not be loaded."));
+        finish(reject, new Error("OneSignal SDK could not be loaded."));
       };
       document.head.append(script);
     }
