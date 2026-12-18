@@ -10,41 +10,40 @@
 - OneSignalの実送信は、iframe通信とService Workerの検証が終わるまで行わない。
 - iframeがブラウザに拒否された場合、セキュリティヘッダーを回避しようとせず、この方式を中止して別方式を再設計する。
 
-## 1. Apps Script iframe通信の確認
+## 1. Apps Script POST・Firestore状態確認
 
-### 1-A. 最小応答テスト
+### 1-A. 現在までに確認できたこと
 
-1. テスト専用Apps Scriptプロジェクトを作る。既存の送信者コードやOneSignal APIキーは設定しない。
-2. リポジトリの `apps-script/FrameProbe.gs` だけを貼り付ける。この診断コードは認証情報を受け取らず、外部APIも呼び出さない。`*` 宛てpostMessageは固定テストnonceしか含まない診断専用であり、本番送信コードへ転用しない。
-3. Webアプリとしてテスト用にデプロイし、`apps-script/frame-probe-client.html` をブラウザで開いてテストURLを入力する。このHTMLはローカルファイルとして開いてもよく、診断専用で認証情報を入力しない。`nonce` にはランダムな16文字以上の英数字・`_`・`-`、`destination` には `parent` または `top` を指定し、両方を別々に試す。
-4. Chrome / Edgeの開発者ツールで、iframeが読み込めるか、CSP / X-Frame-Optionsによる拒否がないかを確認する。
-5. 親ページがmessageイベントを受信するか確認し、次の情報を記録する（値そのものは共有しない）。
-   - `event.origin` がどのoriginか
-   - `event.source === iframe.contentWindow` がtrueかfalseか
-   - メッセージのnonceが送信時のnonceと一致するか
-   - iframe内部のラッパーを経由したときに、親ページまでメッセージが届くか
-   - 応答HTMLから `parent.postMessage` で送った場合と `top.postMessage` で送った場合の到達先の違い
-   - `window.parent` / `window.top` のフレーム階層（値やURLではなく階層数・関係だけ）
+- 診断用Apps ScriptへのフォームPOSTは実行され、`top.postMessage` の応答が最上位ページへ届くことを確認済み。
+- `event.source === iframe.contentWindow` と `event.source.parent === iframe.contentWindow` はどちらもfalse。したがってpostMessageを本番の応答経路には使わない。
+- 実送信ブリッジは応答メッセージを受け取らず、Apps ScriptがFirestoreの通知ドキュメントへ状態を書き込み、画面がonSnapshotで読む方式へ変更した。
 
-### 1-B. 合格条件
+### 1-B. 実送信コードを接続する前の確認
 
-- iframeがブロックされず読み込まれる。
-- 最上位の親ページで応答を受信できる。
-- `parent` / `top` のどちらを使うか、実測結果に基づいて決定できる。
-- 応答の送信元originを、実測したGoogle側originに限定して検証できる。
-- リクエストごとのnonceを照合できる。
-- 応答がない場合はタイムアウトし、Firestore通知保存結果とPush結果を混同しない。
-- ChromeとEdgeの両方で同じ結果になる。
+1. `apps-script/PushSender.gs` は診断用 `FrameProbe.gs` と別のApps Scriptプロジェクトに配置する。
+2. 実送信用プロジェクトには、テスト用OneSignalアプリの値だけをScript Propertiesへ設定する。REST APIキーはチャット・GitHub・HTMLへ貼らない。
+3. テスト用アカウントで作成したnotificationsドキュメントに、pushRequestId・target・title・messageが保存されることを確認する。
+4. テスト用OneSignalアプリを設定した後に限り、管理者画面からフォームPOSTを実行する。
+5. Firestore上でpushStatusがqueued → sending → accepted / no_device / failedへ変化することを確認する。
+6. acceptedはOneSignal APIの受付結果であり、端末への表示・到達と同じ意味ではないことを確認する。
 
-`event.source` が外側iframeと一致しない場合、source検証を単純に外すだけで済ませない。Apps Script HTML Serviceはiframe sandboxで動作するため、外側のWebアプリiframeとHTML本文の実行フレームが別になる可能性を確認する。`parent.postMessage` が中間フレームに届くのか、`top.postMessage` が最上位ページに届くのかをテスト専用応答で比較する。実際のフレーム階層・originを確認し、nonceと送信元originを含む安全な検証方式を再設計する。GASの内部フレーム構造を推測で決め打ちしない。
+### 1-C. 合格条件
 
-### 1-C. 不合格時
+- POSTがApps Scriptへ到達し、認証済みの管理者だけが処理を進められる。
+- Firebase IDトークンが無効・期限切れ・非管理者の場合、OneSignal APIを呼び出さない。
+- notificationId・target・pushRequestId・title・messageがFirestore上の登録内容と一致しない場合、送信しない。
+- Apps Scriptが同じ通知ドキュメントへ送信状態を書き込める。
+- ブラウザはFirestoreの状態だけを根拠に結果を表示し、iframe応答のmessageイベントを信用しない。
+- Chrome / Edgeで同じ結果になり、iframeがブロックされた場合はPush結果を成功扱いしない。
+- Firestore通知保存とPush送信の成否を分けて表示する。
 
-- iframe拒否、CSP拒否、メッセージ未達、originを安全に判定できない、のいずれかがあれば現行bridgeは採用しない。
-- `shared/push-bridge.js` を本番接続しない。
-- CORSを無効化したり、認証情報をURLクエリへ移したり、JSONPで代替したりしない。
-- 別の中継方式を選ぶ場合は、認証・管理者権限・秘密鍵の保管・無料枠を改めて設計する。
+### 1-D. 不合格時
 
+- `pushStatus` がqueuedのままなら、送信POSTが届かなかった・認証前に失敗した・Firestore状態を書けなかった可能性があるため、成功扱いしない。
+- `sending` のままなら処理中断または状態書き込み失敗の可能性があるため、再送前にOneSignal側の受付状態を確認する。
+- タイムアウトだけを理由に新しいrequestIdを発行しない。同じ論理通知の再試行では同じUUID v4を再利用する。
+- CORS回避、認証情報のURL埋め込み、postMessageの送信元チェック削除などで無理に接続しない。
+- iframe POSTそのものが実機で安定しない場合は、別の中継方式を再設計する。
 ## 2. 既存Service Workerの確認
 
 OneSignalをまだ初期化せず、現在のPWAが登録しているworkerの状態だけを確認する。
@@ -71,7 +70,7 @@ OneSignal統合のテスト時は、既存workerのキャッシュ処理・insta
 
 | 環境 | 確認項目 | 状態 |
 |---|---|---|
-| Windows / Chrome | iframe応答・端末登録・通知受信 | 未検証 |
+| Windows / Chrome | iframe POST・Firestore状態記録・端末登録・通知受信 | 未検証 |
 | Windows / Edge | iframe応答・端末登録・通知受信 | 未検証 |
 | Android / Chrome | PWAまたはブラウザでの通知 | 未検証 |
 | iPad / Safari | ホーム画面追加を含む通知動作 | 未検証 |
@@ -83,7 +82,7 @@ OneSignal統合のテスト時は、既存workerのキャッシュ処理・insta
 
 次のすべてを満たすまでmainへ反映しない。
 
-- GAS通信の実機検証に合格。
+- GAS POSTとFirestore状態記録の実機検証に合格。
 - OneSignal workerと既存PWA workerの共存に合格。
 - テスト用アカウントでUID紐づけ・ログアウト・アカウント切替に合格。
 - 通知許可を拒否した端末や購読していない端末で、Firestore通知一覧が通常どおり使える。
