@@ -71,3 +71,11 @@
 - 現在の `service-worker.js` はclassic workerで、PWAのキャッシュ処理を担う。OneSignal v16の `OneSignalSDK.sw.js` を同じworkerへ `importScripts` する案をテストブランチで検証し、既存のinstall/activate/fetchやオフライン表示を維持する。検証前に本番workerは変更しない。
 - GitHub Pagesのプロジェクトサイトではアプリのscopeは通常リポジトリのサブパスになる。OneSignalの `serviceWorkerPath` / `serviceWorkerParam.scope` は `import.meta.url` 等からアプリルートを動的に解決し、ドメイン直下の `/` を固定指定しない。
 - SDK初期化は行っても通知許可は自動要求しない。利用者本人の明示操作でのみ許可要求・購読を行う。
+
+## ログイン・ログアウト経路の監査（2026-12-18）
+- 統合アプリの通常ページ（ホーム・出勤・木材・学習）は shared/auth.js の requireUser / requireAdmin を使ってプロフィールを確認する。shared/app-shell.js 自体はログアウト処理を持たない。
+- 通常のログアウトボタンは home.html にあり、今回 shared/auth.js の logout("./index.html") を呼ぶように変更した。今後OneSignalのログアウト解除を追加する場合は、この共通関数へ集約する。
+- index.html にある直接のFirebase signOut は、ログイン後に students/{uid} が存在しない不正なアカウント状態を解消するための処理。プロフィール確認前なので、OneSignalのユーザー紐づけを解除する必要があるログアウト経路とは分けて扱う。
+- learning-info-site/public/js/top.js と learning-info-site/public/js/subject.js には旧学習情報サイト用のFirebaseログアウト処理が残る。一方、現在の統合画面 learning/index.html と learning/js/ には独立したログアウト処理は見つからなかった。旧サイトのページが公開導線から到達可能かを確認し、不要なら後続の整理対象とする。
+- tablet.html は匿名認証の状態監視を行うが、通常利用者のOneSignal UIDログイン経路ではない。旧 admin.html / user.html にも認証状態監視が残るため、現行統合アプリの入口として使われていないことを確認してから整理する。
+- OneSignal初期化・ログインはまだ実装していない。App ID未設定の状態でSDKを起動させず、テスト用OneSignalアプリが準備できてから共通認証への接続を行う。
