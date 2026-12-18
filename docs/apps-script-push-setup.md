@@ -71,7 +71,7 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 - 実送信処理は、隠しiframeへのHTTPSフォームPOSTで起動する。Apps Scriptは応答本文に認証情報を含めず、親ページも応答を読み取らない。
 - Apps ScriptはFirebase IDトークンを検証し、isAdmin=trueを確認する。さらに対象通知ドキュメントのtarget、pushRequestId、title、messageがPOST内容と一致することを確認してからOneSignalへ送る。
 - 送信状態は同じnotifications/{notificationId}へpushStatus、pushCode、pushProviderId、pushUpdatedAtとして記録する。既存Firestoreルールでは管理者のみ更新可能。
-- 状態値はqueued / sending / accepted / no_device / failed / not_configured。acceptedはOneSignal APIが要求を受け付けた意味であり、端末で表示された保証ではない。
+- 状態値はqueued / sending / accepted / no_device / failed / unknown / not_configured。unknownはOneSignal側の受付結果を確定できない状態で、自動再送しない。acceptedはOneSignal APIが要求を受け付けた意味であり、端末で表示された保証ではない。
 - Firestoreへの初期登録が成功した後にPush依頼を行う。Push処理に失敗しても通知一覧の記録は残す。
 - admin_notifications_create.htmlのPUSH_SENDER_URLは現在空欄。実送信用Apps Scriptを準備・検証するまで、画面は従来どおり通知一覧への登録だけを行う。診断用URLをここへ設定しない。
 - Apps Scriptは送信前に通知ドキュメントの内容を照合し、同じUUID v4のrequestIdをOneSignalのidempotency_keyへ渡す。再試行時は同じ通知ID・requestIdを再利用する設計とする。
