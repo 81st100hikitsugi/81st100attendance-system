@@ -140,8 +140,14 @@
       // 通知一覧と共通シェルを先に表示し、OneSignal初期化で画面表示を待たせない。
       void prepareOneSignal().then(async(pushReady)=>{
         if(!pushReady){$("pushStatus").textContent="プッシュ通知の準備ができませんでした。通常の通知一覧は引き続き利用できます。";return;}
-        await syncOneSignalUser(user.uid);
-        $("enablePushBtn").disabled=false;
+        const alreadyEnabled = await syncOneSignalUser(user.uid);
+        if (alreadyEnabled) {
+          $("enablePushBtn").textContent = "通知は有効です";
+          $("enablePushBtn").disabled = true;
+          $("pushStatus").textContent = "この端末ではプッシュ通知が有効です。";
+        } else {
+          $("enablePushBtn").disabled = false;
+        }
       });
       await loadNotifications(user.uid);
     },
