@@ -104,15 +104,23 @@ function sendForVerifiedAdmin_(request) {
       contents: { ja: message, en: message },
       idempotency_key: requestId
     };
-    const pushResponse = UrlFetchApp.fetch("https://api.onesignal.com/notifications", {
-      method: "post", contentType: "application/json",
-      headers: { Authorization: "Key " + oneSignalKey },
-      payload: JSON.stringify(payload), muteHttpExceptions: true
-    });
+    let pushResponse;
+    try {
+      pushResponse = UrlFetchApp.fetch("https://api.onesignal.com/notifications", {
+        method: "post", contentType: "application/json",
+        headers: { Authorization: "Key " + oneSignalKey },
+        payload: JSON.stringify(payload), muteHttpExceptions: true
+      });
+    } catch (_) {
+      // A transport exception cannot tell us whether OneSignal received the
+      // request. Preserve that ambiguity instead of marking it as a failure.
+      throw new Error("PROVIDER_RESULT_UNKNOWN");
+    }
     const status = pushResponse.getResponseCode();
     let responseData = {};
     try { responseData = JSON.parse(pushResponse.getContentText()); } catch (_) {}
-    if (status < 200 || status >= 300) throw new Error("PUSH_PROVIDER_ERROR");
+    if (status >= 500) throw new Error("PROVIDER_RESULT_UNKNOWN");
+    if (status < 200 || status >= 300) throw new Error("PUSH_PROVIDER_REJECTED");
 
     // OneSignal may return HTTP 200 with an empty id when no subscribed
     // recipient matches. A non-empty id means the API accepted the request,
@@ -130,9 +138,10 @@ function sendForVerifiedAdmin_(request) {
         };
   } catch (error) {
     const code = safeErrorCode_(error);
+    const outcomeUnknown = code === "PROVIDER_RESULT_UNKNOWN";
     try {
       updateNotificationStatus_(projectId, notificationId, idToken, {
-        pushStatus: "failed",
+        pushStatus: outcomeUnknown ? "unknown" : "failed",
         pushCode: code,
         pushProviderId: ""
       });
