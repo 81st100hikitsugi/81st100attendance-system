@@ -1,5 +1,6 @@
 /**
  * OneSignal Push Sender for Google Apps Script (preparation draft).
+ * requestId must be one stable UUIDv4 per logical send and reused for retries.
  * Required Script Properties:
  * FIREBASE_API_KEY, FIREBASE_PROJECT_ID, ONESIGNAL_APP_ID, ONESIGNAL_REST_API_KEY
  *
@@ -41,7 +42,10 @@ function sendForVerifiedAdmin_(request) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(targetUid)) throw new Error("INVALID_TARGET");
   if (!title || title.length > MAX_TITLE_LENGTH) throw new Error("INVALID_TITLE");
   if (!message || message.length > MAX_MESSAGE_LENGTH) throw new Error("INVALID_MESSAGE");
-  if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error("INVALID_REQUEST_ID");
+  // OneSignal requires UUIDv4. The caller must reuse this ID for retries of the same logical send.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+    throw new Error("INVALID_REQUEST_ID");
+  }
 
   const authResponse = UrlFetchApp.fetch(
     "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(apiKey),
@@ -64,12 +68,11 @@ function sendForVerifiedAdmin_(request) {
   if (!lock.tryLock(5000)) throw new Error("BUSY");
   try {
     const cache = CacheService.getScriptCache();
-    const requestCacheKey = "req_" + sha256_(requestId);
-    if (cache.get(requestCacheKey)) throw new Error("DUPLICATE_REQUEST");
+    // Do not block repeated requestIds locally: OneSignal idempotency_key must receive
+    // the same UUIDv4 on a retry so it can return the original result without re-sending.
     const rateKey = "rate_" + sha256_(adminUid);
     const current = Number(cache.get(rateKey) || "0");
     if (current >= 20) throw new Error("RATE_LIMITED");
-    cache.put(requestCacheKey, "1", 21600);
     cache.put(rateKey, String(current + 1), 60);
   } finally {
     lock.releaseLock();

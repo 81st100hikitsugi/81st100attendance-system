@@ -23,7 +23,7 @@
 ## 重要な設計上の注意
 - 現在の試作は、管理者のブラウザからApps Script WebアプリへHTTPSフォームPOSTし、Apps Scriptがその場でOneSignalへ送る同期方式。時間主導トリガーやFirestore送信キューはまだ実装していない。
 - CORSを避けるため隠しiframeを使う案だが、Apps Scriptの実際の応答とpostMessageは未検証。実機テストが通るまで本番接続しない。
-- Apps ScriptのLockServiceで同時実行を抑え、requestIdとOneSignalのidempotency_keyで重複を抑える案。ただし通信タイムアウト時の再送は未解決で、完全な一回限り配信を保証しない。
+- Apps ScriptのLockServiceでレート制限カウンター更新を保護し、OneSignalの `idempotency_key` で重複送信を抑える。論理的な1回の通知につきUUID v4を一度だけ発行し、Firestore通知ドキュメントに保存する。タイムアウト後も同じIDで再試行する。OneSignalの重複抑止期間は30日であり、端末への到達そのものを完全に一回だけ保証するものではない。
 - 送信失敗・処理中断時の再送は、重複通知を避ける運用を決めてから実装する。
 - 通知のFirestore保存とプッシュ配信は別々の結果として扱う。Firestore保存成功・Push失敗を画面で区別する。
 - OneSignalへの端末登録情報送信について、利用者向けに外部サービス利用を明示する。

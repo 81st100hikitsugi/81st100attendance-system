@@ -4,10 +4,10 @@
  * The Firebase ID token is posted over HTTPS and must never be logged or stored.
  */
 export function sendPushViaAppsScript({
-  scriptUrl, idToken, targetUid, title, message, timeoutMs = 25000
+  scriptUrl, idToken, targetUid, title, message, requestId, timeoutMs = 25000
 }) {
-  if (!scriptUrl || !idToken || !targetUid || !title || !message) {
-    return Promise.reject(new Error("通知送信に必要な情報が不足しています。"));
+  if (!scriptUrl || !idToken || !targetUid || !title || !message || !requestId) {
+    return Promise.reject(new Error("通知送信に必要な情報が不足しています（requestIdを含む）。"));
   }
 
   let endpoint;
@@ -20,6 +20,10 @@ export function sendPushViaAppsScript({
       endpoint.hostname !== "script.google.com" ||
       !/^\/macros\/s\/[^/]+\/exec$/.test(endpoint.pathname)) {
     return Promise.reject(new Error("Apps Scriptの公開URLを確認してください。"));
+  }
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+    return Promise.reject(new Error("requestIdにはUUID v4を指定してください。"));
   }
 
   return new Promise((resolve, reject) => {
@@ -42,7 +46,7 @@ export function sendPushViaAppsScript({
       targetUid,
       title: String(title).trim(),
       message: String(message).trim(),
-      requestId: crypto.randomUUID()
+      requestId
     };
     const field = document.createElement("input");
     field.type = "hidden";
