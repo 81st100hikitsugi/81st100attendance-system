@@ -81,6 +81,7 @@
   const send=$("sendBtn");
   // 実際のPushSenderをデプロイした後に設定する。診断用URLは絶対に指定しない。
   const PUSH_SENDER_URL="";
+  let currentUser=null;
   async function loadStudents(){
     const snapshot=await getDocs(collection(db,"students")),select=$("targetSelect");
     select.replaceChildren(new Option("選択してください",""));
@@ -103,7 +104,6 @@
     },
     onError:error=>{$("statusMessage").textContent=error.message||"管理者権限を確認できませんでした。"}
   });
-  let currentUser=null;
   // requireAdminの認証済みユーザーを送信時のIDトークン取得に使う。
   // 通知一覧への登録は、Push接続が未設定でも従来どおり利用できる。
   send.addEventListener("click",async()=>{
