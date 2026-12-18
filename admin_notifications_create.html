@@ -90,7 +90,15 @@ send.addEventListener("click",async()=>{
    if(values.every(x=>["accepted","no_device","failed","unknown","disabled"].includes(x))){
     done=true;unsubs.forEach(fn=>fn());
     const accepted=values.filter(x=>x==="accepted").length,noDevice=values.filter(x=>x==="no_device").length,disabled=values.filter(x=>x==="disabled").length;
-    $("statusMessage").textContent="通知一覧に登録済み。プッシュ結果：受付 "+accepted+"件／受信端末なし "+noDevice+"件／送信停止 "+disabled+"件。";
+    if(accepted===values.length){
+     $("statusMessage").textContent="通知一覧に登録済み。OneSignalが一括送信要求を受け付けました（対象通知"+values.length+"件）。端末への到達は未確認です。";
+    }else if(disabled===values.length){
+     $("statusMessage").textContent="通知一覧に登録済み。プッシュ送信は停止中のため、端末への送信は行っていません（対象通知"+values.length+"件）。";
+    }else if(noDevice===values.length){
+     $("statusMessage").textContent="通知一覧に登録済みですが、OneSignalで受信可能な端末は見つかりませんでした。";
+    }else{
+     $("statusMessage").textContent="通知一覧に登録済み。プッシュ結果に混在があります（受付 "+accepted+"／端末なし "+noDevice+"／停止 "+disabled+"／その他 "+(values.length-accepted-noDevice-disabled)+"）。";
+    }
    }};
   refs.forEach((ref,i)=>unsubs.push(onSnapshot(ref,snap=>{if(snap.exists()){states.set(items[i].uid,snap.data().pushStatus||"queued");finish();}})));
   const idToken=await currentUser.getIdToken();
