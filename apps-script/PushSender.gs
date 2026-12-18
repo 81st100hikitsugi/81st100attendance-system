@@ -90,6 +90,7 @@ function sendForVerifiedAdmin_(request) {
     pushProviderId: ""
   });
 
+  let finalStatus;
   try {
     const oneSignalAppId = requiredProperty_(props, "ONESIGNAL_APP_ID");
     const oneSignalKey = requiredProperty_(props, "ONESIGNAL_REST_API_KEY");
@@ -116,19 +117,17 @@ function sendForVerifiedAdmin_(request) {
     // OneSignal may return HTTP 200 with an empty id when no subscribed
     // recipient matches. A non-empty id means the API accepted the request,
     // not that a device displayed the notification.
-    if (!responseData.id) {
-      updateNotificationStatus_(projectId, notificationId, idToken, {
-        pushStatus: "no_device",
-        pushCode: "NO_SUBSCRIBED_DEVICE",
-        pushProviderId: ""
-      });
-      return;
-    }
-    updateNotificationStatus_(projectId, notificationId, idToken, {
-      pushStatus: "accepted",
-      pushCode: "ACCEPTED_BY_ONESIGNAL",
-      pushProviderId: String(responseData.id)
-    });
+    finalStatus = responseData.id
+      ? {
+          pushStatus: "accepted",
+          pushCode: "ACCEPTED_BY_ONESIGNAL",
+          pushProviderId: String(responseData.id)
+        }
+      : {
+          pushStatus: "no_device",
+          pushCode: "NO_SUBSCRIBED_DEVICE",
+          pushProviderId: ""
+        };
   } catch (error) {
     const code = safeErrorCode_(error);
     try {
@@ -141,6 +140,16 @@ function sendForVerifiedAdmin_(request) {
       console.error("Could not persist push failure status:", safeErrorCode_(statusError));
     }
     throw error;
+  }
+
+  // Keep provider outcome persistence outside the provider-request catch.
+  // If OneSignal accepted the push but this Firestore write fails, do NOT
+  // overwrite the outcome as "failed": the delivery result is then unknown.
+  try {
+    updateNotificationStatus_(projectId, notificationId, idToken, finalStatus);
+  } catch (statusError) {
+    console.error("Could not persist provider outcome:", safeErrorCode_(statusError));
+    throw new Error("STATUS_WRITE_FAILED");
   }
 }
 
