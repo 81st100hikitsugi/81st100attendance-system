@@ -14,7 +14,9 @@ function doPost(e) {
   try {
     const raw = e && e.parameter && e.parameter.payload;
     if (!raw) throw new Error("REQUEST_MISSING");
-    result = sendForVerifiedAdmin_(JSON.parse(raw));
+    const request = JSON.parse(raw);
+    if (!request || typeof request !== "object" || Array.isArray(request)) throw new Error("INVALID_REQUEST");
+    result = sendForVerifiedAdmin_(request);
   } catch (error) {
     console.error("Push request failed:", safeErrorCode_(error));
     result = { ok: false, code: safeErrorCode_(error) };
@@ -49,6 +51,7 @@ function sendForVerifiedAdmin_(request) {
   if (authResponse.getResponseCode() !== 200) throw new Error("AUTH_INVALID");
   const users = (JSON.parse(authResponse.getContentText()).users || []);
   if (users.length !== 1 || !users[0].localId) throw new Error("AUTH_INVALID");
+  if (users[0].disabled === true) throw new Error("ACCOUNT_DISABLED");
   const adminUid = String(users[0].localId);
 
   // Firestore Rules authorize the caller's own profile read and admin access to the target.
