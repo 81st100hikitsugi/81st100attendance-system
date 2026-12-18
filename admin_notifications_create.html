@@ -144,7 +144,7 @@ send.addEventListener("click",async()=>{
   window.setTimeout(()=>{if(!done){unsubs.forEach(fn=>fn());$("statusMessage").textContent="通知一覧には登録済みです。プッシュ結果の確認に時間がかかっています。";}},60000);
  }catch(error){
   const errorName=String(error?.name||"Error").slice(0,60);
-  const errorMessage=String(error?.message||"詳細不明").replace(/[\\r\\n]+/g," ").slice(0,180);
+  const errorMessage=String(error?.message||"詳細不明").replace(/[\r\n]+/g," ").slice(0,180);
   console.error("Push request failed (no credentials logged):",{stage,errorName,errorMessage});
   $("statusMessage").textContent=notificationRegistered
    ?"通知はFirestoreに登録済みです。プッシュ送信依頼で失敗しました（"+stage+" / "+errorName+": "+errorMessage+"）。二重送信防止のため再送信せず、管理者に確認してください。"
