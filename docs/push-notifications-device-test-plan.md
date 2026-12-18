@@ -103,3 +103,9 @@ OneSignal統合のテスト時は、既存workerのキャッシュ処理・insta
   https://github.com/OneSignal/OneSignal-Website-SDK/blob/main/MIGRATION_GUIDE.md
 
 公式資料はAPIの使い方を示すもので、今回のGitHub Pages + Apps Script + 既存Service Workerの組み合わせで実際に動作することを保証するものではない。必ずテスト環境で確認する。
+
+
+## 追加確認：OneSignal結果とFirestore保存結果を分離
+- OneSignal APIが受付けた後、Firestoreへの `accepted` 状態書き込みが失敗した場合、`failed` に置き換わらず `sending` が残る可能性がある。
+- この場合は送信失敗と断定せず「結果未確定」として扱い、OneSignal側の受付履歴を確認するまで同じ通知を新しいrequestIdで再送しない。
+- `no_device` も同様に、OneSignalの応答を取得できたこととFirestore状態保存が完了したことを分けて確認する。
