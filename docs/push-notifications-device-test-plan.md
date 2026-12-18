@@ -169,3 +169,12 @@ FrameProbeによるApps Script応答経路の診断は実施済みです。一�
 - 通知一覧ページを開いた時点ですでにOneSignalの購読が有効で、Firebase UIDとの同期に成功した場合は、登録ボタンを「通知は有効です」として無効化し、再度の許可要求を促さない。
 - 未購読またはUID同期に失敗した場合は、SDK準備完了後に登録ボタンを有効化する。
 - 既存購読済み端末でページを再読み込みし、ボタン表示・UID紐づけ・通知一覧の表示が正常であることをテストする。
+
+
+### 2026-12-18: ブラウザー許可とOneSignal購読の分離
+
+- OneSignal v16では、`Notifications.requestPermission()`はブラウザーの通知許可要求、`User.PushSubscription.optIn()`はPush購読の開始として別APIであることを公式移行ガイドで確認。
+- 登録ボタン操作時にのみ `requestPermission()` を呼び、ブラウザー権限が `granted` になった後に `optIn()` を実行する。
+- `optIn()` 完了後に `optedIn === true` を確認してからFirebase UIDを `OneSignal.login()` で紐づける。
+- ブラウザー許可が拒否・未確定の場合は購読処理を進めず、UIDも紐づけない。
+- 実機テストでは、許可拒否、許可済みだが未購読、許可後の新規購読、すでに購読済みの再訪問を分けて確認する。
