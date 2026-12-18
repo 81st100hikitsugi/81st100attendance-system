@@ -184,7 +184,8 @@ function getNotification_(projectId, notificationId, idToken) {
 function updateNotificationStatus_(projectId, notificationId, idToken, status) {
   const url = firestoreDocumentUrl_(projectId, "notifications/" + notificationId) +
     "?updateMask.fieldPaths=pushStatus&updateMask.fieldPaths=pushCode" +
-    "&updateMask.fieldPaths=pushProviderId&updateMask.fieldPaths=pushUpdatedAt";
+    "&updateMask.fieldPaths=pushProviderId&updateMask.fieldPaths=pushUpdatedAt" +
+    "&currentDocument.exists=true";
   const fields = {
     pushStatus: { stringValue: status.pushStatus },
     pushCode: { stringValue: status.pushCode },
