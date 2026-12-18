@@ -29,6 +29,9 @@ function loadOneSignal() {
 
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(async (OneSignal) => {
+      // If this attempt already timed out, do not run a late init in parallel
+      // with a later retry. The retry has its own queued callback.
+      if (settled) return;
       try {
         await OneSignal.init({
           appId: ONESIGNAL_APP_ID,
