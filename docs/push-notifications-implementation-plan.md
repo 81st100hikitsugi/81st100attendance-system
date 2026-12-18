@@ -47,7 +47,7 @@
 
 ## 現在の状態
 - 準備ブランチを作成済み。
-- 本番ブランチ・公開サイト・Firestoreルール・通知画面にはまだ変更を加えていない。
+- mainブランチ・公開サイト・本番Firestoreルールには変更を加えていない。準備ブランチでは通知作成画面、送信ブリッジ、Apps Script試作、Service Workerのキャッシュ対象を更新済み。PUSH_SENDER_URLは空欄のため実送信は無効。
 - OneSignalアプリID/APIキー、Apps Script URLは未設定。Firebaseサービスアカウントはこの試作方式では不要。
 - iPad Edge PWAでのWeb Push受信は未検証。
 
