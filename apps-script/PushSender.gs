@@ -32,13 +32,19 @@ function sendForVerifiedAdmin_(request) {
   const message = String(request.message || "").trim();
   const requestId = String(request.requestId || "");
   const batchId = String(request.batchId || "");
-  const recipients = request.recipients;
+  // Backward compatibility: the currently deployed main-branch page sends
+  // the original single-recipient payload. Keep accepting it during cutover.
+  const legacySingle = !Array.isArray(request.recipients) &&
+    Boolean(request.targetUid && request.notificationId);
+  const recipients = legacySingle
+    ? [{ uid: String(request.targetUid), notificationId: String(request.notificationId) }]
+    : request.recipients;
 
   if (!idToken || idToken.length > 5000) throw new Error("AUTH_REQUIRED");
   if (!title || title.length > MAX_TITLE_LENGTH) throw new Error("INVALID_TITLE");
   if (!message || message.length > MAX_MESSAGE_LENGTH) throw new Error("INVALID_MESSAGE");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) throw new Error("INVALID_REQUEST_ID");
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(batchId)) throw new Error("INVALID_BATCH_ID");
+  if (!legacySingle && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(batchId)) throw new Error("INVALID_BATCH_ID");
   if (!Array.isArray(recipients) || recipients.length < 1 || recipients.length > MAX_RECIPIENTS) throw new Error("INVALID_RECIPIENTS");
 
   const authResponse = UrlFetchApp.fetch(
@@ -73,8 +79,7 @@ function sendForVerifiedAdmin_(request) {
     if (!getStudentProfile_(projectId, uid, idToken)) throw new Error("TARGET_NOT_FOUND");
     const notification = getNotification_(projectId, String(item.notificationId), idToken);
     if (!notification || notification.target !== uid ||
-        notification.createdBy !== adminUid ||
-        notification.batchId !== batchId ||
+        (!legacySingle && (notification.createdBy !== adminUid || notification.batchId !== batchId)) ||
         notification.pushRequestId !== requestId ||
         notification.title !== title || notification.message !== message) {
       throw new Error("NOTIFICATION_MISMATCH");
