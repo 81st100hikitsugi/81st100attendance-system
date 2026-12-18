@@ -150,3 +150,12 @@
 - Firebase IDトークン取得またはブラウザからApps ScriptフォームPOSTを開始できなかった場合、Firestore通知レコードは残したまま、送信状態を `failed / CLIENT_SUBMIT_FAILED` に更新する。
 - この経路では状態監視タイマーとFirestore listenerも解除し、後からタイムアウト表示でメッセージが上書きされないようにした。
 - Apps ScriptへPOSTを開始した後の結果不明は従来どおり `unknown` / タイムアウトとして扱い、安易な再送はしない。
+
+
+## 追加静的確認（2026-12-18）
+
+- Apps ScriptのOneSignal応答判定を修正。HTTP 200で `id` が明示的な空文字列の場合だけ `no_device` とし、JSON不正・id欠落・型不正・UUID形式不正は `unknown` として自動再送しない。
+- OneSignal SDKの初期化処理について、`OneSignal.init()` 開始後のタイムアウト・失敗で同一ページ内の二重初期化が起きないようにした。初期化開始前のSDK読込失敗のみ再試行可能。初期化開始後に失敗した場合はページ再読み込みを再試行境界とする。
+- Firestore REST APIはFirebase IDトークンをBearer認証として受け付け、Firebase IDトークンによるリクエストはFirestore Security Rulesで権限判定されることを公式資料で再確認。現在のApps Script設計はサービスアカウント鍵を使わず、このルール判定を通す。
+- URL Fetchの通常使用量は1通知あたり概ね7回、100通知/日で約700回/日と再計算。Google Apps Script個人アカウントの現行上限20,000回/日より十分小さい見込みだが、上限変更の可能性があるため運用開始時に再確認する。
+- これらは静的レビュー・設計確認。OneSignal実応答、Apps Scriptデプロイ、Firestore REST読み書き、実機通知、iPad Edge PWAは未検証。
