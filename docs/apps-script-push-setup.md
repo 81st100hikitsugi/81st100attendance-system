@@ -3,9 +3,9 @@
 このファイルは送信処理の試作です。まだデプロイ・本番接続しないでください。
 
 ## 設計
-- ブラウザからApps Scriptへは隠しiframeのフォームPOSTを使う想定です。Apps ScriptのHTML応答が親画面へpostMessageで結果を返します。通常のfetch/CORSには依存しません。
+- ブラウザからApps Scriptへは隠しiframeのフォームPOSTを使います。iframeの応答やpostMessageは読み取らず、Apps Scriptが通知ドキュメントへ送信状態を書き込み、ブラウザはFirestoreのonSnapshotで結果を確認します。通常のfetch/CORSや送信元Window判定には依存しません。
 - Apps ScriptはFirebase IDトークンをIdentity Toolkitのaccounts:lookupで検証し、アカウント停止状態も確認します。
-- 送信者と対象者のstudents/{uid}を、送信者のIDトークンでFirestore REST APIから取得します。既存Firestore Security Rulesの管理者権限を通過しない限り送信できません。
+- 送信者と対象者のstudents/{uid}、対象notifications/{notificationId}を、送信者のIDトークンでFirestore REST APIから取得します。通知ドキュメントのtarget・pushRequestId・title・messageがリクエストと一致することを確認し、既存Firestore Security Rulesの管理者権限で同じ通知ドキュメントへ状態を書き込みます。
 - Firebaseサービスアカウント秘密鍵は不要です。Firestoreへのアクセスは検証済み利用者のIDトークンで行います。
 - OneSignal REST APIキーはApps Scriptのスクリプトプロパティにのみ保存します。
 - 送信先はOneSignalのinclude_aliases.external_idでFirebase UIDを指定します。
@@ -28,8 +28,8 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 1. OneSignal側でWeb PushサイトURLを https://81st100hikitsugi.github.io に設定する。
 2. Apps Scriptを「ウェブアプリ」としてデプロイする。実行ユーザーはスクリプト所有者、アクセス権は「全員」。公開URL自体は秘密ではないが、Firebase IDトークンと管理者判定が必須。
 3. Apps Scriptのコードを第三者と共有しない。REST APIキーをソースコード・GitHub・画面へ貼り付けない。
-4. APP_ORIGINを本番ページのoriginと一致させる。
-5. 隠しiframeの応答とpostMessageが実ブラウザで機能するか、テスト用OneSignalアプリで検証する。
+4. 実送信コードを別のApps Scriptプロジェクトへ配置し、必要なスクリプトプロパティを設定する。診断用FrameProbeとは混在させない。
+5. テスト用OneSignalアプリ・テストアカウントで、隠しiframeのPOSTが届き、FirestoreのpushStatusが更新されることを確認する。
 6. 既存のService WorkerとOneSignal Web SDKの統合方式を公式仕様に沿って確定する。別のService Workerを同じアプリ範囲に重ねて登録しない。GitHub Pagesのプロジェクトサイトでは、`/` ではなく実際のアプリ配置パスをscopeに指定する。
 7. 利用者本人が通知を許可した端末だけに届くこと、ログアウト時にOneSignalのユーザー紐づけを解除・切替することを確認する。
 
@@ -49,7 +49,7 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 - OneSignal初期化時の `serviceWorkerPath` と `serviceWorkerParam.scope` は、アプリの配置先から動的に決める。GitHub Pagesのプロジェクトサイトではアプリがドメイン直下ではなくリポジトリ名のサブパスに置かれるため、`/` を固定値にしない。たとえば共通モジュールの `import.meta.url` を基準に `service-worker.js` のURLとアプリルートのpathnameを解決する。
 - ページ側のユーザー識別は共通認証処理に集約する。ログイン済みユーザーのプロフィール確認後に `await OneSignal.login(user.uid)`、ログアウト処理ではFirebaseの `signOut` より前に `await OneSignal.logout()` を実行する。ログアウト処理の呼び出し元を先に洗い出し、OneSignalだけ解除されずにFirebaseユーザーが切り替わる経路を残さない。
 - SDKの初期化と通知許可要求は分ける。ページ表示時に許可ダイアログを自動表示せず、利用者が明示的に「通知を有効にする」を押したときだけ許可を求める。
-- `APP_ORIGIN` はpostMessageの送信元照合に使うorigin（scheme + host）であり、GitHub Pagesのサブパスを含むページURLとは別。OneSignalのサイトURL・worker URL・scopeは、実際に公開されているPages URLと一致させる。
+- `PUSH_SENDER_URL` は実送信用Apps Script WebアプリのURLを指す。診断用FrameProbe URLを指定しない。OneSignalのサイトURL・worker URL・scopeは、実際に公開されているPages URLと一致させる。
 
 ## ログアウト経路の確認（2026-12-18）
 - 統合アプリの通常ログアウトボタンは home.html から shared/auth.js の共通 logout() を呼ぶように変更済み。OneSignal連携を実装する際は、Firebase signOut() より先に OneSignal.logout() をここへ追加する。
@@ -64,3 +64,17 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 - Google Apps ScriptのURL Fetch上限は個人アカウントで20,000回/日。現在の送信案は認証確認1回、プロフィール確認2回、OneSignal送信1回の計4回程度/通知となるため、100通知/日なら概算400回/日。ただし、Googleの上限は変更される可能性があるため、運用開始前に公式の最新表を再確認する。
 - Apps Script Webアプリをiframeに埋め込む方式について、2026年7月頃にALLOWALL指定にもかかわらず埋め込みが拒否される不具合報告がGoogle Issue Trackerにあり、検索時点では「Fixed」と表示されている。修正済み表示だけでは対象アカウント・ブラウザでの動作保証にならないため、iframe + postMessage方式は実ブラウザ検証を必須とし、成功するまで本番送信に使わない。
 - HtmlServiceの応答が内部iframeを経由する場合、親ページ側のmessage event.sourceが外側iframeと一致するか、またpostMessageの送信先が最上位ページかを実機で検証する。現在のbridgeはその挙動を未検証であり、現段階では完成扱いにしない。
+
+## Firestore結果記録方式への変更（2026-12-18）
+
+- Apps Script応答のpostMessageは採用しない。診断で最上位ページへのメッセージ到達は確認できたが、event.sourceと外側iframeの関係を安全に照合できなかったため。
+- 実送信処理は、隠しiframeへのHTTPSフォームPOSTで起動する。Apps Scriptは応答本文に認証情報を含めず、親ページも応答を読み取らない。
+- Apps ScriptはFirebase IDトークンを検証し、isAdmin=trueを確認する。さらに対象通知ドキュメントのtarget、pushRequestId、title、messageがPOST内容と一致することを確認してからOneSignalへ送る。
+- 送信状態は同じnotifications/{notificationId}へpushStatus、pushCode、pushProviderId、pushUpdatedAtとして記録する。既存Firestoreルールでは管理者のみ更新可能。
+- 状態値はqueued / sending / accepted / no_device / failed / not_configured。acceptedはOneSignal APIが要求を受け付けた意味であり、端末で表示された保証ではない。
+- Firestoreへの初期登録が成功した後にPush依頼を行う。Push処理に失敗しても通知一覧の記録は残す。
+- admin_notifications_create.htmlのPUSH_SENDER_URLは現在空欄。実送信用Apps Scriptを準備・検証するまで、画面は従来どおり通知一覧への登録だけを行う。診断用URLをここへ設定しない。
+- Apps Scriptは送信前に通知ドキュメントの内容を照合し、同じUUID v4のrequestIdをOneSignalのidempotency_keyへ渡す。再試行時は同じ通知ID・requestIdを再利用する設計とする。
+- Apps Scriptは利用者のIDトークンでFirestoreを読み書きするため、サービスアカウント秘密鍵は不要。IDトークンはPOST中だけ扱い、ログ・Script Properties・URLへ保存しない。
+- 隠しiframeのPOST送信後、ブラウザはFirestoreのonSnapshotで状態を確認する。60秒以内に終端状態が確認できない場合は「結果未確認」と表示し、Push成功・失敗を推測しない。
+- この方式でも、実際のApps Script実送信プロジェクトでPOSTが実行されること、ALLOWALLを含むiframe応答が各ブラウザで許可されること、Firestore状態が更新されることを実機で確認する必要がある。
