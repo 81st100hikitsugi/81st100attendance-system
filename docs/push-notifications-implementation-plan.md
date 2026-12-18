@@ -29,9 +29,9 @@
 - OneSignalへの端末登録情報送信について、利用者向けに外部サービス利用を明示する。
 
 ## 実装前に必要な設定
-- OneSignalアプリの作成とWeb Push設定（App ID、REST API Key）
-- GitHub Pagesの正確なサイトURLを許可ドメインとして設定
-- Apps Scriptプロジェクトを作成し、Firebase Web API Key、Firebase Project ID、OneSignal App ID、OneSignal REST API Keyをスクリプトプロパティへ設定
+- 完了：OneSignalアプリ作成とWeb Push設定（App ID、REST API Key）。REST API KeyはApps Script Script Properties内にのみ保存する。
+- OneSignal側でGitHub Pagesの正確なサイトURLが許可ドメインとして登録されていることを実機テスト前に再確認する。
+- 完了：本番用Apps Scriptプロジェクトを作成し、Firebase Web API Key、Firebase Project ID、OneSignal App ID、OneSignal REST API KeyをScript Propertiesへ保存。Webアプリとしてのデプロイは未実施。
 - Apps Script Webアプリをデプロイし、Firebase IDトークン検証と管理者判定が機能することを確認
 - 既存のroot Service Workerを変更・置換しない。OneSignal公式の既存PWA向け案内に従い、OneSignal専用workerをアプリ配下の `push/onesignal/` に分離し、専用scopeで登録する。
 - iPadOS/Edge PWA、Android、PCの対応範囲を実機確認
@@ -65,7 +65,7 @@
 - 公式移行ガイド: https://github.com/OneSignal/OneSignal-Website-SDK/blob/main/MIGRATION_GUIDE.md
 
 ## 共通認証・Service Workerの統合設計メモ
-- `shared/auth.js` がFirebase認証状態と `students/{uid}` プロフィール確認を共通化しているため、OneSignalの `login(uid)` はプロフィール確認後の共通経路に置く。
+- `shared/auth.js` がFirebase認証状態と `students/{uid}` プロフィール確認を共通化する。OneSignalの `login(uid)` は通知一覧ページでプロフィール確認後に実行し、SDKを他ページへ読み込まない。
 - ログアウトはFirebase `signOut` の前にOneSignal `logout()` を完了させる。既存のログアウト呼び出し元をすべて調査してから共通化し、未対応の経路を残さない。
 - `index.html` は共通 `requireUser` を経由せず認証状態を確認してホームへ遷移するため、ログイン状態の復元時に二重ログイン・アカウント切替が起きないかもテストする。
 - 現在の `service-worker.js` はclassic workerで、PWAのキャッシュ処理を担う。OneSignal公式の既存PWA向け案内に従い、別scopeの専用worker `push/onesignal/OneSignalSDKWorker.js` を使用する。既存root workerのinstall/activate/fetchやオフライン表示は変更しない。専用scopeでのPush購読・受信を実機確認する。
@@ -74,11 +74,11 @@
 
 ## ログイン・ログアウト経路の監査（2026-12-18）
 - 統合アプリの通常ページ（ホーム・出勤・木材・学習）は shared/auth.js の requireUser / requireAdmin を使ってプロフィールを確認する。shared/app-shell.js 自体はログアウト処理を持たない。
-- 通常のログアウトボタンは home.html にあり、今回 shared/auth.js の logout("./index.html") を呼ぶように変更した。今後OneSignalのログアウト解除を追加する場合は、この共通関数へ集約する。
+- 通常のログアウトボタンは home.html にあり、shared/auth.js の共通 logout("./index.html") を呼ぶ。共通 logout はFirebase signOut前にOneSignal logoutを試みる。
 - index.html にある直接のFirebase signOut は、ログイン後に students/{uid} が存在しない不正なアカウント状態を解消するための処理。プロフィール確認前なので、OneSignalのユーザー紐づけを解除する必要があるログアウト経路とは分けて扱う。
 - learning-info-site/public/js/top.js と learning-info-site/public/js/subject.js には旧学習情報サイト用のFirebaseログアウト処理が残る。一方、現在の統合画面 learning/index.html と learning/js/ には独立したログアウト処理は見つからなかった。旧サイトのページが公開導線から到達可能かを確認し、不要なら後続の整理対象とする。
 - tablet.html は匿名認証の状態監視を行うが、通常利用者のOneSignal UIDログイン経路ではない。旧 admin.html / user.html にも認証状態監視が残るため、現行統合アプリの入口として使われていないことを確認してから整理する。
-- OneSignal初期化・ログインはまだ実装していない。App ID未設定の状態でSDKを起動させず、テスト用OneSignalアプリが準備できてから共通認証への接続を行う。
+- OneSignal初期化・UID連携・明示的な通知許可UIは準備ブランチに実装済み。通知一覧ページだけでSDKを初期化し、15秒で初期化タイムアウトとして扱う。実機での動作は未検証。
 
 ## 送信中継の追加確認（2026-12-18）
 - Apps ScriptのURL Fetch上限は個人アカウントで20,000回/日。現行案は1通知につき概ね4回のURL Fetchを行うため、100通知/日なら約400回/日が目安。上限は変更され得るため導入前に再確認する。
@@ -142,3 +142,5 @@
 - SDK初期化中は通知登録ボタンを無効にし、準備完了後に有効化する。SDK初期化に失敗してもFirestore通知は表示する。
 - 通常ページではOneSignal SDKを読み込まない。ログアウト時は、端末ストレージの利用可否に依存せずOneSignal logoutを試みてからFirebase signOutを行う。ログアウト操作は頻度が低いため、アカウント切替時の誤配信防止を優先する。
 - 通知登録成功時はボタンを無効のままにし、二重クリックによる再登録を避ける。
+
+- SDK初期化は最大15秒でタイムアウトし、失敗時もFirestore通知一覧の表示を継続する。通知許可ボタンはSDK準備完了まで無効にする。
