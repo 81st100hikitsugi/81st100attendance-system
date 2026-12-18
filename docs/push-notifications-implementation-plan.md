@@ -79,3 +79,9 @@
 - learning-info-site/public/js/top.js と learning-info-site/public/js/subject.js には旧学習情報サイト用のFirebaseログアウト処理が残る。一方、現在の統合画面 learning/index.html と learning/js/ には独立したログアウト処理は見つからなかった。旧サイトのページが公開導線から到達可能かを確認し、不要なら後続の整理対象とする。
 - tablet.html は匿名認証の状態監視を行うが、通常利用者のOneSignal UIDログイン経路ではない。旧 admin.html / user.html にも認証状態監視が残るため、現行統合アプリの入口として使われていないことを確認してから整理する。
 - OneSignal初期化・ログインはまだ実装していない。App ID未設定の状態でSDKを起動させず、テスト用OneSignalアプリが準備できてから共通認証への接続を行う。
+
+## 送信中継の追加確認（2026-12-18）
+- Apps ScriptのURL Fetch上限は個人アカウントで20,000回/日。現行案は1通知につき概ね4回のURL Fetchを行うため、100通知/日なら約400回/日が目安。上限は変更され得るため導入前に再確認する。
+- Apps Scriptのiframe埋め込みについて、2026年7月頃にALLOWALLでも拒否される報告がGoogle Issue Trackerにあり、現在はFixed表示。ただし実機・実アカウントでの再確認が必要であり、iframe + postMessageを確定済みの通信方式として扱わない。
+- HtmlServiceは内部iframeを経由する可能性があるため、bridgeのevent.source照合や親ページへのpostMessage経路をブラウザで検証する。現時点ではbridgeは試作であり、通信成功を確認していない。
+- Apps Script受信処理には10,000文字の入力上限とJSON形式チェックを追加した。CacheServiceの回数制限は早期消去される可能性があるため補助的な負荷抑制とし、認証・管理者権限の検証の代わりにはしない。
