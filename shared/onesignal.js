@@ -104,10 +104,19 @@ export async function syncOneSignalUser(uid) {
 export async function enableOneSignalForUser(uid) {
   if (!uid) throw new Error("ログイン状態を確認できません。");
   const OneSignal = await loadOneSignal();
+
+  // Browser permission and OneSignal subscription are separate states.
+  // Request permission only from this explicit user action, then opt in.
   await OneSignal.Notifications.requestPermission();
-  if (OneSignal.User?.PushSubscription?.optedIn !== true) {
-    return { enabled: false, reason: "not_opted_in" };
+  if (OneSignal.Notifications.permissionNative !== "granted") {
+    return { enabled: false, reason: "permission_not_granted" };
   }
+
+  await OneSignal.User.PushSubscription.optIn();
+  if (OneSignal.User?.PushSubscription?.optedIn !== true) {
+    return { enabled: false, reason: "subscription_not_active" };
+  }
+
   await OneSignal.login(uid);
   return { enabled: true };
 }
