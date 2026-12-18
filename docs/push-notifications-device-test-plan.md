@@ -13,9 +13,10 @@
 - [x] Script Properties 5項目を登録（ユーザー報告）
 - [x] `PUSH_SENDING_ENABLED=false`（ユーザー報告）
 - [x] Webアプリをデプロイ（ユーザー報告）
-- [ ] Apps Scriptのデプロイ管理画面で有効なデプロイと版番号を確認（URL・秘密値は共有不要）
-- [ ] GitHub Actionsのfeature HEADに対する結果を確認
+- [x] Apps Scriptのデプロイ管理画面で有効なデプロイを確認（ユーザー報告。版番号の独立確認は未実施）
+- [ ] GitHub Actionsの最新feature HEADに対する結果を確認
 - [ ] OneSignalのWeb Push設定とGitHub PagesのサイトURLを管理画面で確認（設定変更は必要時のみ）
+- [x] Apps Script WebアプリURLをfeatureブランチの通知画面に設定（ユーザー操作をGitHub上で確認。URLは文書に保存しない）
 
 ## B. 実機検証を開始するとき（開始判断前には実施しない）
 1. featureブランチの最新差分と既存PWA Service Workerへの影響を確認する。
