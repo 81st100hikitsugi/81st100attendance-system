@@ -85,3 +85,7 @@
 - Apps Scriptのiframe埋め込みについて、2026年7月頃にALLOWALLでも拒否される報告がGoogle Issue Trackerにあり、現在はFixed表示。ただし実機・実アカウントでの再確認が必要であり、iframe + postMessageを確定済みの通信方式として扱わない。
 - HtmlServiceは内部iframeを経由する可能性があるため、bridgeのevent.source照合や親ページへのpostMessage経路をブラウザで検証する。現時点ではbridgeは試作であり、通信成功を確認していない。
 - Apps Script受信処理には10,000文字の入力上限とJSON形式チェックを追加した。CacheServiceの回数制限は早期消去される可能性があるため補助的な負荷抑制とし、認証・管理者権限の検証の代わりにはしない。
+
+## 実機検証チェックリスト
+- iframe通信・Service Worker・端末別確認の具体的な手順は `docs/push-notifications-device-test-plan.md` にまとめる。
+- 同チェックリストの合格前に、GAS送信ブリッジやOneSignal SDKを有効化しない。
