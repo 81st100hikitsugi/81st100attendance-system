@@ -117,19 +117,34 @@ function sendForVerifiedAdmin_(request) {
       throw new Error("PROVIDER_RESULT_UNKNOWN");
     }
     const status = pushResponse.getResponseCode();
-    let responseData = {};
-    try { responseData = JSON.parse(pushResponse.getContentText()); } catch (_) {}
     if (status >= 500) throw new Error("PROVIDER_RESULT_UNKNOWN");
     if (status < 200 || status >= 300) throw new Error("PUSH_PROVIDER_REJECTED");
 
-    // OneSignal may return HTTP 200 with an empty id when no subscribed
-    // recipient matches. A non-empty id means the API accepted the request,
-    // not that a device displayed the notification.
-    finalStatus = responseData.id
+    // A 2xx response must still contain a valid JSON object and an explicit
+    // string id. An empty string is OneSignal's documented no-subscriber
+    // result; a missing/malformed id is ambiguous and must not become no_device.
+    let responseData;
+    try {
+      responseData = JSON.parse(pushResponse.getContentText());
+    } catch (_) {
+      throw new Error("PROVIDER_RESULT_UNKNOWN");
+    }
+    if (!responseData || typeof responseData !== "object" ||
+        Array.isArray(responseData) || typeof responseData.id !== "string") {
+      throw new Error("PROVIDER_RESULT_UNKNOWN");
+    }
+    const providerId = responseData.id;
+    if (providerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(providerId)) {
+      throw new Error("PROVIDER_RESULT_UNKNOWN");
+    }
+
+    // A non-empty UUID means OneSignal accepted the request, not that a
+    // device displayed it. An explicit empty string means no subscriber matched.
+    finalStatus = providerId
       ? {
           pushStatus: "accepted",
           pushCode: "ACCEPTED_BY_ONESIGNAL",
-          pushProviderId: String(responseData.id)
+          pushProviderId: providerId
         }
       : {
           pushStatus: "no_device",
