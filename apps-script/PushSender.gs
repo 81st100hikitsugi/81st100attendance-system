@@ -81,6 +81,19 @@ function sendForVerifiedAdmin_(request) {
     }
   });
 
+  // Independent server-side all-recipient lock. The browser flag is not a
+  // security boundary: until this property is explicitly enabled, only the
+  // authenticated admin may target their own single account.
+  const allRecipientsEnabled =
+    String(props.getProperty("PUSH_ALL_RECIPIENTS_ENABLED") || "") === "true";
+  if (!allRecipientsEnabled &&
+      (targetUids.length !== 1 || targetUids[0] !== adminUid)) {
+    recipients.forEach(item => updateNotificationStatus_(projectId, String(item.notificationId), idToken, {
+      pushStatus: "disabled", pushCode: "ALL_RECIPIENTS_DISABLED", pushProviderId: ""
+    }));
+    return;
+  }
+
   // Fail closed: this code can be deployed and verified while actual delivery
   // remains impossible until the operator deliberately changes this property.
   if (String(props.getProperty("PUSH_SENDING_ENABLED") || "") !== "true") {
