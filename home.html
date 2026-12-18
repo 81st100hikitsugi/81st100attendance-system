@@ -90,10 +90,9 @@
   </main>
 
   <script type="module">
-    import { signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
     import { collection, getDocs, getDocsFromCache, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
     import { auth, db, persistenceReady } from "./shared/firebase.js";
-    import { requireUser } from "./shared/auth.js";
+    import { requireUser, logout } from "./shared/auth.js";
     import { mountAppShell } from "./shared/app-shell.js";
 
     const byId = (id) => document.getElementById(id);
@@ -102,8 +101,7 @@
       button.disabled = true;
       button.textContent = "ログアウト中...";
       try {
-        await signOut(auth);
-        window.location.replace("./index.html");
+        await logout("./index.html");
       } catch (error) {
         console.error("ログアウトに失敗しました:", error);
         button.disabled = false;
