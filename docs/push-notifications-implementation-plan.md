@@ -7,23 +7,23 @@
 
 ## 採用候補
 - OneSignal：Web Push配信と端末購読管理
-- Google Apps Script：送信処理の定期実行
-- Firebase Authentication / Firestore：既存ログイン、管理者判定、通知依頼キュー
+- Google Apps Script：管理者の送信要求を検証し、OneSignal APIへ中継
+- Firebase Authentication / Firestore：既存ログイン、管理者判定、通知履歴
 
 ## セキュリティ方針
 1. OneSignal REST APIキーをGitHub PagesのHTML/JavaScriptへ絶対に置かない。
 2. Google Apps ScriptのスクリプトプロパティにOneSignal APIキーを保存する。
 3. Firebaseサービスアカウント秘密鍵もGitHubへ置かず、Apps Script側の安全な設定領域だけに保存する。
-4. 通知依頼はFirestoreの専用コレクションに記録する。Firestore Security Rulesで、通常のFirebaseログイン済み管理者（students/{uid}.isAdmin == true）だけが依頼を作成できるようにする。
-5. Apps Scriptはサービスアカウントで依頼キューを読み取り、送信結果（pending / processing / sent / failed）を記録する。
-6. 送信対象は依頼データのtargetUidに限定し、OneSignal側でFirebase UIDをexternal_idとして端末と紐づける。
+4. Apps Scriptは受け取ったFirebase IDトークンを検証し、Firestore Security Rulesを通じて送信者のstudents/{uid}.isAdmin == trueを確認する。
+5. Apps ScriptはOneSignal REST APIキーをスクリプトプロパティから読み取り、送信対象を指定UID 1人に限定する。サービスアカウント秘密鍵は使わない。
+6. OneSignal側ではFirebase UIDをexternal_idとして端末と紐づける。
 7. 既存notificationsコレクションとemployee_notifications.htmlの通知一覧は維持する。
-8. 端末登録は利用者本人がログインした状態で行い、通知許可を明示的に求める。ログアウト時のOneSignalユーザー切替・解除動作も確認する。
+8. 端末登録は利用者本人がログインした状態で、本人が操作したときだけ通知許可を求める。ログアウト時のOneSignalユーザー切替・解除動作も確認する。
 
 ## 重要な設計上の注意
-- Apps ScriptのWebアプリをブラウザから直接呼び出す方式は、CORSや応答確認の問題があるため採用しない。
-- Firestoreキュー + Apps Scriptの時間主導トリガー方式を採用候補とする。これならブラウザから秘密鍵やOneSignal APIキーへアクセスする必要がない。
-- 送信処理の二重実行を防ぐため、Apps ScriptのLockServiceで排他制御する。
+- 現在の試作は、管理者のブラウザからApps Script WebアプリへHTTPSフォームPOSTし、Apps Scriptがその場でOneSignalへ送る同期方式。時間主導トリガーやFirestore送信キューはまだ実装していない。
+- CORSを避けるため隠しiframeを使う案だが、Apps Scriptの実際の応答とpostMessageは未検証。実機テストが通るまで本番接続しない。
+- Apps ScriptのLockServiceで同時実行を抑え、requestIdとOneSignalのidempotency_keyで重複を抑える案。ただし通信タイムアウト時の再送は未解決で、完全な一回限り配信を保証しない。
 - 送信失敗・処理中断時の再送は、重複通知を避ける運用を決めてから実装する。
 - 通知のFirestore保存とプッシュ配信は別々の結果として扱う。Firestore保存成功・Push失敗を画面で区別する。
 - OneSignalへの端末登録情報送信について、利用者向けに外部サービス利用を明示する。
@@ -31,21 +31,28 @@
 ## 実装前に必要な設定
 - OneSignalアプリの作成とWeb Push設定（App ID、REST API Key）
 - GitHub Pagesの正確なサイトURLを許可ドメインとして設定
-- Firebaseプロジェクトに専用サービスアカウントを用意し、Firestoreの必要最小限の権限のみ付与
-- Apps Scriptプロジェクトを作成し、OneSignalキー・サービスアカウント情報をスクリプトプロパティへ設定
-- Apps Scriptの時間主導トリガーを設定（例：1分ごと。ただし実行上限と遅延を確認）
+- Apps Scriptプロジェクトを作成し、Firebase Web API Key、Firebase Project ID、OneSignal App ID、OneSignal REST API Keyをスクリプトプロパティへ設定
+- Apps Script Webアプリをデプロイし、Firebase IDトークン検証と管理者判定が機能することを確認
+- 既存のroot Service Workerを二重登録で置き換えない。OneSignal SDK v16は既存workerへの統合方法を確定してから有効化する
 - iPadOS/Edge PWA、Android、PCの対応範囲を実機確認
 
 ## 実装順序
-1. この準備ブランチで送信ワーカーとFirestoreルール案を作成し、静的レビューする。
-2. OneSignal・Apps Script・Firebase側の設定を行う。
-3. 端末登録だけを限定テストし、既存ログイン・画面表示に影響しないことを確認する。
-4. 管理者の通知作成画面から通知依頼キューへ登録する処理を追加する。
-5. テスト用利用者・端末で送信、失敗、重複防止、ログアウト・再ログインを検証する。
-6. PC・スマホ・iPadの実機確認後に本番ブランチへ反映する。
+1. 準備ブランチで送信中継コードと既存Firestoreルールの整合性を静的レビューする。
+2. OneSignalアプリとApps Scriptをテスト用として作成し、秘密情報はチャットやGitHubへ貼らず各サービス内に設定する。
+3. 既存Service Workerとの統合方法を確定し、端末登録だけを限定テストする。
+4. 利用者本人が明示的に許可した端末だけをUIDへ紐づける。
+5. 管理者の通知作成画面では、Firestore通知保存とPush送信を別処理・別結果として表示する。
+6. テスト用利用者・端末で送信、失敗、重複、ログアウト・再ログインを検証する。
+7. PC・スマホ・iPadの実機確認後に本番ブランチへ反映する。
 
 ## 現在の状態
 - 準備ブランチを作成済み。
 - 本番ブランチ・公開サイト・Firestoreルール・通知画面にはまだ変更を加えていない。
-- OneSignalアプリID/APIキー、Firebaseサービスアカウント、Apps Script URLは未設定。
+- OneSignalアプリID/APIキー、Apps Script URLは未設定。Firebaseサービスアカウントはこの試作方式では不要。
 - iPad Edge PWAでのWeb Push受信は未検証。
+
+## Service Worker統合メモ（調査結果）
+- OneSignal Web SDK v16は、ページ側で `OneSignalSDK.page.js` を読み込み、`OneSignalDeferred` 経由で初期化する。ユーザー識別は `OneSignal.login(firebaseUid)` / `OneSignal.logout()` を使う。
+- OneSignalの移行ガイドは、worker側に `importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js")` を読み込む方法と、`serviceWorkerPath` / `serviceWorkerParam` によるカスタムworker指定を案内している。
+- このサイトはすでにroot scopeの `service-worker.js` を使っているため、別のroot scope workerを新規登録すると競合する可能性がある。既存workerへOneSignal処理を統合し、OneSignal初期化時もそのworkerを指定する方針が有力。ただし実ブラウザでの共存確認は未実施なので、現時点では既存workerを変更しない。
+- 通知許可の要求はページ表示直後に自動実行せず、利用者が「通知を有効にする」操作をしたときだけ行う。
