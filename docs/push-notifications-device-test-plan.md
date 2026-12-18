@@ -1,6 +1,6 @@
 # プッシュ通知・実機検証チェックリスト（準備用）
 
-この文書は、OneSignal App ID・Apps Script URLが未設定の段階で、次回の検証を安全に進めるための手順です。ここに書かれた確認を終えるまで、実利用者への配信や本番接続は行いません。
+この文書は、OneSignal SDKと端末登録UIを準備ブランチへ実装した後、テスト環境で安全に検証するための手順です。Apps Script URLは未デプロイのため未設定です。ここに書かれた確認を終えるまで、実利用者への配信や本番接続は行いません。
 
 ## 0. 検証の境界
 
@@ -46,7 +46,7 @@
 - iframe POSTそのものが実機で安定しない場合は、別の中継方式を再設計する。
 ## 2. Service Workerの分離確認
 
-OneSignalをまだ初期化せず、現在のPWA workerと追加したOneSignal専用workerの配置を確認する。
+まず現在のPWA workerと追加したOneSignal専用workerの配置を確認する。SDK初期化は準備ブランチで実装済みだが、公開環境での実行・実機登録はまだ行わない。
 
 - 既存PWAの登録スクリプトが `service-worker.js` であること。
 - 既存PWA workerのscopeがGitHub Pagesのプロジェクトサブパスに収まっていること。
@@ -116,3 +116,16 @@ FrameProbeによるApps Script応答経路の診断は実施済みです。一�
 - OneSignalへの要求中に通信例外、またはHTTP 5xxが返った場合、画面・Firestoreでは「結果未確定」として扱われることを確認する。
 - この状態を「送信失敗」と表示して即時再送を促さないこと。
 - HTTP 4xxで明示的に拒否された場合は失敗として記録されること。
+
+## 3-A. 今回追加したSDK・端末登録UIの確認
+
+- `shared/onesignal.js` がWeb SDK v16を読み込み、OneSignal App IDを使用して初期化する。
+- workerのURLとscopeがGitHub Pagesの `/attendance-system/` サブパスを含むことを確認する。
+- 通知一覧ページを開いただけではブラウザの通知許可ダイアログが表示されないこと。
+- 「この端末で通知を有効にする」ボタンを本人が押したときだけ許可要求が出ること。
+- 許可後にOneSignalのPushSubscriptionがoptedInとなり、Firebase UIDがexternal_idとして紐づくこと。
+- 許可拒否・SDK/CDN読み込み失敗時もFirestore通知一覧が正常に表示されること。
+- 別ユーザーでログインした場合、前ユーザーのUID紐づけが残らないこと。ログアウト時にOneSignal logoutが呼ばれること。
+- SDK読み込み・worker登録が原因で通常ページの表示や既存root Service Workerに影響しないこと。
+- iPad Edge PWAの対応は未確定。PC/Android等の確認結果と分けて記録する。
+
