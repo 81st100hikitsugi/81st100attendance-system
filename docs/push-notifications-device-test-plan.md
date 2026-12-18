@@ -50,12 +50,23 @@
 
 - 既存PWAの登録スクリプトが `service-worker.js` であること。
 - 既存PWA workerのscopeがGitHub Pagesのプロジェクトサブパスに収まっていること。
-- 既存PWA workerのファイル・キャッシュ名・install/activate/fetch処理を変更していないこと。
+- 既存PWA workerにOneSignalの `importScripts` やpushイベント処理を追加していないこと。なお、準備ブランチでは既存workerのキャッシュ名を `attendance-system-v92` に更新し、`shared/push-bridge.js` を事前キャッシュ対象へ追加している。したがって「既存workerファイルに一切変更がない」とは扱わず、v92での既存PWA動作（更新・オフライン表示・ページ遷移）も検証する。
 - OneSignal専用workerが `push/onesignal/OneSignalSDKWorker.js` に配置され、公開URLから取得できること。
 - OneSignal専用workerが既存PWA workerと異なる `push/onesignal/` scopeを使う設計であること。
 - 画面遷移、オフライン時のキャッシュ表示、更新後の新worker有効化に既存の不具合がないこと。
 
 OneSignal公式の既存PWA向け案内では、既存workerと競合させないためOneSignal workerをサブディレクトリへ分離できる。今回もこの方式を採用し、既存root workerへOneSignalの `importScripts` を追加しない。OneSignal SDKの `serviceWorkerPath` と `serviceWorkerParam.scope` はGitHub Pagesのアプリサブパスを含む正確なURLに設定する。専用scopeで購読・受信が成立するかは実機で確認する。
+
+
+## 2-A. テスト公開先とOneSignalアプリの分離（重要）
+
+- 現在のGitHub Pagesは `main` ブランチを公開元にしている。ブランチを切り替えたりPagesの公開元を変更したりすると本番サイトへ影響する可能性があるため、このリポジトリのPages設定は変更しない。
+- 同じGitHub Pagesサイトへテスト版を置くには、公開中の `main` への変更・デプロイが必要になるため、今回の安全な検証方法としては採用しない。
+- テストは本番とは別のGitHub Pagesサイト（別リポジトリ等、組織管理者が用意した公開先）で行う。テスト用公開先のオリジンとパスが決まるまでは、OneSignalのサイトURL・worker URL・scopeを確定しない。
+- テスト用公開先にはテスト用OneSignalアプリのApp IDを使用する。現在のコードに設定されているApp IDや本番用REST APIキーをテスト環境と共有しない。テスト用アプリのREST APIキーはテスト専用Apps ScriptプロジェクトのScript Propertiesだけに保存する。
+- 現在の `PushSender-production` Apps Scriptプロジェクトは本番用設定として扱い、テスト送信のためにデプロイ・変更しない。テスト用Apps Scriptプロジェクトを別に用意する。
+- 公開先・OneSignalアプリ・Apps Scriptの3つがテスト専用として分離できるまでは、実送信テストへ進まない。
+- 公開先の作成や組織アカウントの設定は、権限を持つ組織管理者が行う。支払い方法の登録や有料プランへの変更は行わない。
 
 ## 3. OneSignalの端末登録・受信テスト（前段階合格後のみ）
 
