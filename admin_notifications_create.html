@@ -148,6 +148,9 @@
         }else if(data.pushStatus==="accepted"){
           finished=true;window.clearTimeout(statusTimer);unsubscribe();
           $("statusMessage").textContent="OneSignalが送信要求を受け付けました（端末への到達は未確認です）。";
+        }else if(data.pushStatus==="disabled"){
+          finished=true;window.clearTimeout(statusTimer);unsubscribe();
+          $("statusMessage").textContent="通知一覧には登録済みです。プッシュ送信は停止中のため、端末への送信は行っていません。";
         }else if(data.pushStatus==="no_device"){
           finished=true;window.clearTimeout(statusTimer);unsubscribe();
           $("statusMessage").textContent="通知一覧には登録済みですが、受信可能な端末が見つかりませんでした。";
