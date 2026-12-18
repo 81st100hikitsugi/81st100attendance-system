@@ -92,3 +92,15 @@ OneSignal統合のテスト時は、既存workerのキャッシュ処理・insta
 - 無料枠・各サービスの最新利用制限を再確認。
 
 現時点では、通信ブリッジ、OneSignal SDK初期化、端末登録、実送信はいずれも未検証です。
+
+
+## 6. 公式仕様の確認先
+
+- Google Apps Script `XFrameOptionsMode`：`ALLOWALL` はX-Frame-Optionsヘッダーを設定しない指定であり、iframe通信やCSP全体を保証するものではない。クリックジャッキング対策は実装側の責任となる。  
+  https://developers.google.com/apps-script/reference/html/x-frame-options-mode
+- Google Apps Script HTML Service restrictions：HTML Serviceはiframe sandboxを使用する。  
+  https://developers.google.com/apps-script/guides/html/restrictions
+- OneSignal Web SDK migration guide：v16のworker SDK URL、worker path / scope設定例を確認する。  
+  https://github.com/OneSignal/OneSignal-Website-SDK/blob/main/MIGRATION_GUIDE.md
+
+公式資料はAPIの使い方を示すもので、今回のGitHub Pages + Apps Script + 既存Service Workerの組み合わせで実際に動作することを保証するものではない。必ずテスト環境で確認する。
