@@ -78,3 +78,15 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 - Apps Scriptは利用者のIDトークンでFirestoreを読み書きするため、サービスアカウント秘密鍵は不要。IDトークンはPOST中だけ扱い、ログ・Script Properties・URLへ保存しない。
 - 隠しiframeのPOST送信後、ブラウザはFirestoreのonSnapshotで状態を確認する。60秒以内に終端状態が確認できない場合は「結果未確認」と表示し、Push成功・失敗を推測しない。
 - この方式でも、実際のApps Script実送信プロジェクトでPOSTが実行されること、ALLOWALLを含むiframe応答が各ブラウザで許可されること、Firestore状態が更新されることを実機で確認する必要がある。
+
+## OneSignal初期作成時の無料プラン限定チェック（2026-12-18）
+1. OneSignalの新規アカウント作成画面から開始し、プラン選択が出た場合は **Free / $0** のみを選ぶ。
+2. Web Push用のアプリを作成する。Mobile Push、In-App、SMS、メール配信は今回の実装対象にしない。
+3. WebサイトURLはGitHub Pagesのオリジン `https://81st100hikitsugi.github.io` を指定する。実際のアプリは `/81st100attendance-system/` 以下にあるため、Service WorkerのURLとscopeはこのサブパスを含めて後で設定する。
+4. 作成後にApp IDを控える。REST API Keyは秘密情報なので、チャット・GitHub・この文書へ記載しない。Apps Scriptのスクリプトプロパティだけに保存する。
+5. 支払い方法の登録、Growthへのアップグレード、課金トライアルの開始は行わない。画面上でFreeプランのまま進められない場合は作業を中断して確認する。
+6. FreeプランのWeb Pushは1回の送信あたり最大10,000購読者。想定利用者40人規模では十分な余裕がある見込み。ただし端末単位の購読者数であり、利用者数と端末数は一致しない。
+7. Freeプランの1,000 MAU制限はMobile Push / In-App Messaging向けであり、Web Pushは対象外。今回の設定でMobile Pushを有効化しない。
+
+料金・上限の確認先（作成直前にも再確認）：
+https://onesignal.com/pricing/
