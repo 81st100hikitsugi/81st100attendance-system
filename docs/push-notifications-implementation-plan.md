@@ -110,3 +110,12 @@
 - OneSignalへのHTTP要求中に通信例外が発生した場合、またはHTTP 5xxの場合は、受理・未受理を断定できないため `pushStatus=unknown` / `PROVIDER_RESULT_UNKNOWN` として記録する。
 - 明示的なHTTP 4xx拒否は `failed` / `PUSH_PROVIDER_REJECTED` とする。
 - `unknown` は自動再送しない。同一の `idempotency_key` を維持した照合・再試行設計を確立するまで、管理者による確認対象とする。
+
+
+## OneSignal無料プランの確認（2026-12-18）
+- OneSignal公式料金表ではFreeプランのWeb Pushは1回の送信あたり最大10,000購読者。今回の想定規模（最大40人）では人数上限に十分な余裕があり、Web Pushだけを使う限り有料Growthプラン（月額$19〜）へ移行する必要はない見込み。
+- 2026年9月以降に案内されているFreeプランの1,000 MAU制限はモバイルPush / In-App Messaging向けで、Web Pushは対象外と説明されている。
+- 本構成ではOneSignalのWeb Pushのみを使い、Mobile Push・In-App・SMS・有料機能を有効化しない。契約・請求設定を進めず、無料プランの範囲を超える表示が出た場合は作業を止めて確認する。
+- 料金・上限は変更され得るため、実際にアプリを作成する直前に公式料金表を再確認する。
+- 公式料金表: https://onesignal.com/pricing/
+- 公式Freeプラン変更説明: https://onesignal.com/blog/whats-changing-on-onesignals-free-plan/
