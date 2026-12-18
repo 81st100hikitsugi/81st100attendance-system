@@ -9,6 +9,8 @@
 - GitHub側の `PUSH_SENDER_URL` は空欄のままにする。
 - Apps Script側の `PUSH_SENDING_ENABLED` は文字列 `false` にする。未設定も送信停止として扱う。これにより、万一Apps Script Webアプリが呼ばれてもOneSignal APIは呼ばれない。
 - 初回送信先は管理者本人だけに限定する `PUSH_SELF_TEST_ONLY=true` を維持する。
+- Apps Script側でも `targetUid === adminUid` を強制する。ブラウザー側の選択UIを改変したPOSTでも、本人以外を対象にできないことをコードレビューで確認する。
+- 2026-12-18の追加修正後は、既存のApps Scriptデプロイ版が古い可能性がある。実際にサイトへ接続する前に、最新 `PushSender.gs` を `PushSender-production` に反映し、新しいWebアプリバージョンをデプロイする。
 - Apps Scriptの最新コードは `apps-script/PushSender.gs`。本番プロジェクト `PushSender-production` に反映する際は、秘密情報をチャット・GitHub・ソースコードに貼らない。
 - デプロイ・mainへのマージ・Pages公開・送信スイッチ有効化は別操作。現在はどれも実施しない。
 - 実機の購読・通知受信・iframe POST・Firestore状態更新は未検証。コード準備だけで送信成功とは判断しない。
