@@ -29,7 +29,7 @@
 
 1. GitHub側 `admin_notifications_create.html` の `PUSH_SENDER_URL` は空欄。
 2. Apps Script側 `PUSH_SENDING_ENABLED=false`。
-3. 管理者画面の `PUSH_SELF_TEST_ONLY=true` は維持し、初回確認対象をログイン中の管理者本人に限定する。
+3. 管理者画面の `PUSH_SELF_TEST_ONLY=true` を維持し、Apps Script側でも `targetUid === adminUid` を強制する。初回確認対象はログイン中の管理者本人だけ。
 
 Apps Scriptのコードは、停止スイッチが文字列 `true` 以外ならOneSignal APIを呼び出さず、Firestoreへ `disabled / SENDING_DISABLED` を記録して終了する。したがって、Webアプリをデプロイしただけでは通知は送信されない。
 
@@ -44,7 +44,7 @@ Apps Scriptのコードは、停止スイッチが文字列 `true` 以外ならO
 ## 未確認事項
 
 - デプロイ済みWebアプリのURLが正しく控えられていること（URL文字列自体はこの文書に保存しない）。
-- デプロイされたWebアプリの実行版が、今回差し替えた最新コードであること。ユーザー操作の順序上は最新コード差し替え後にデプロイしたとの報告だが、Apps Script管理画面の版情報までは独立確認できていない。
+- デプロイされたWebアプリの実行版が、今回差し替えた最新コードであること。今回、Apps Script側にも本人宛て限定チェックを追加したため、実際の接続前に最新コードを `コード.gs` へ反映し、新しいデプロイバージョンを作る必要がある。ユーザー操作の順序上は最新コード差し替え後にデプロイしたとの報告だが、Apps Script管理画面の版情報までは独立確認できていない。
 - Apps Scriptへの実POST、Firebase IDトークン検証、Firestore状態更新。
 - OneSignal SDKの実ブラウザー初期化、専用Service Worker登録、端末購読、Firebase UID紐づけ。
 - iPad Edge PWAを含む各端末での通知受信。
