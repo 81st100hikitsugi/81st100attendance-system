@@ -24,18 +24,18 @@
 - デプロイ操作は最新コード差し替えと5プロパティ登録の後に行われたとのユーザー報告。ただしデプロイ管理画面の版番号・URLへの実アクセスは独立確認していない。
 
 ## 送信を止める安全装置（維持必須）
-1. GitHub側 `admin_notifications_create.html` の `PUSH_SENDER_URL=""`。
+1. GitHub側 feature ブランチの `admin_notifications_create.html` に Apps Script WebアプリURLを設定済み（URL自体は記録しない）。
 2. Apps Script側 `PUSH_SENDING_ENABLED=false`。
 3. 画面側 `PUSH_SELF_TEST_ONLY=true`。
 4. Apps Script側でも認証済み管理者UIDとtargetUidの一致を強制。
 
-停止スイッチが文字列 `true` 以外ならOneSignal APIを呼ばず、Firestoreへ `disabled / SENDING_DISABLED` を記録して終了する。現在はサイト側URLが空欄なので、サイトからApps ScriptへのPOST自体も行われない。
+停止スイッチが文字列 `true` 以外ならOneSignal APIを呼ばず、Firestoreへ `disabled / SENDING_DISABLED` を記録して終了する。現在はサイト側URLが設定済みだが、featureブランチ上の変更でありPages未公開。さらに `PUSH_SENDING_ENABLED=false` のためOneSignal送信は停止中。
 
 ## GitHub状態（今回再確認）
 - `main` は変更していない。
-- `feature/onesignal-sdk-integration` は `main` より131コミット先行、遅れ0。
+- `feature/onesignal-sdk-integration` は今回の比較で `main` より135コミット先行、遅れ0。
 - 比較上の変更ファイルは16。
-- この確認ではmainへのマージ、Pages公開、サイトURL接続、通知送信を行っていない。
+- 今回、featureブランチ内でサイトURLを設定した。mainへのマージ、Pages公開、通知送信は行っていない。
 - 当該feature HEADに紐づくActions実行は別途確認が必要。過去の静的構文確認は、実ブラウザー・Apps Script・端末テストの代わりにはならない。
 
 ## 未検証
