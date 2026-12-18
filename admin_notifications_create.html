@@ -64,32 +64,35 @@ requireAdmin({loginUrl:"./index.html",deniedUrl:"./home.html",
   try{await loadStudents();send.disabled=true;transportTest.disabled=false;}catch(error){console.error(error);$("statusMessage").textContent="ユーザー一覧を読み込めませんでした。";}
  },onError:error=>{$("statusMessage").textContent=error.message||"管理者権限を確認できませんでした。";}});
 
-transportTest.addEventListener("click",()=>{
+transportTest.addEventListener("click",async()=>{
  transportTest.disabled=true;
- $("statusMessage").textContent="通知を送らない通信テストを実行しています...";
- const frameName="push_transport_probe_"+crypto.randomUUID().replace(/-/g,"");
- const iframe=document.createElement("iframe");
- iframe.name=frameName;iframe.title="通信テスト";iframe.setAttribute("aria-hidden","true");
- iframe.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;";
- const form=document.createElement("form");
- form.method="POST";form.action=PUSH_SENDER_URL;form.target=frameName;
- form.enctype="application/x-www-form-urlencoded";
- form.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;";
- const field=document.createElement("input");field.type="hidden";field.name="payload";
- // Deliberately omit the Firebase token. PushSender stops at AUTH_REQUIRED
- // before any Firestore or OneSignal request, so this probe cannot send a notification.
- field.value=JSON.stringify({diagnostic:"transport-only"});
- form.append(field);document.body.append(iframe,form);
+ $("statusMessage").textContent="認証確認テストを実行しています...";
+ let iframe=null,form=null;
  try{
-  form.submit();form.remove();
-  $("statusMessage").textContent="通信テストを送信しました。通知は作成・送信していません。Apps Scriptの「実行数」でdoPostの実行履歴を確認してください。";
-  window.setTimeout(()=>iframe.remove(),30000);
+  if(!currentUser)throw new Error("ログイン状態を確認できません。");
+  const idToken=await currentUser.getIdToken();
+  if(!idToken)throw new Error("認証トークンを取得できません。");
+  const frameName="push_auth_probe_"+crypto.randomUUID().replace(/-/g,"");
+  iframe=document.createElement("iframe");
+  iframe.name=frameName;iframe.title="認証確認テスト";iframe.setAttribute("aria-hidden","true");
+  iframe.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;";
+  form=document.createElement("form");
+  form.method="POST";form.action=PUSH_SENDER_URL;form.target=frameName;
+  form.enctype="application/x-www-form-urlencoded";
+  form.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;";
+  const field=document.createElement("input");field.type="hidden";field.name="payload";
+  // Auth-only diagnostic: verifies Firebase identity and isAdmin, without
+  // creating notifications, changing Firestore documents, or calling OneSignal.
+  field.value=JSON.stringify({diagnostic:"auth-only",idToken});
+  form.append(field);document.body.append(iframe,form);
+  form.submit();form.remove();form=null;
+  $("statusMessage").textContent="認証確認テストを送信しました。通知は作成・送信していません。Apps Scriptの「実行数」で結果を確認してください。";
+  window.setTimeout(()=>iframe&&iframe.remove(),30000);
  }catch(error){
-  iframe.remove();form.remove();
-  console.error("Push transport diagnostic failed:",error);
-  $("statusMessage").textContent="通信テスト自体に失敗しました（"+String(error&&error.name||"送信エラー")+"）。通知は送信していません。";
- }
- transportTest.disabled=false;
+  if(iframe)iframe.remove();if(form)form.remove();
+  console.error("Push auth diagnostic failed:",error);
+  $("statusMessage").textContent="認証確認テストを開始できませんでした（"+String(error&&error.message||"エラー")+"）。通知は送信していません。";
+ }finally{transportTest.disabled=false;}
 });
 
 send.addEventListener("click",async()=>{
