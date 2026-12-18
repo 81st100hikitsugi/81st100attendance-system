@@ -52,3 +52,10 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 - 旧 learning-info-site/public/js/top.js / subject.js には旧Firebase SDKのログアウト処理が残る。現行の統合学習画面とは別系統なので、公開導線の確認後に整理要否を判断する。
 - shared/app-shell.js はログアウトを実行せず、各ページへログアウトURLを渡すだけ。tablet.html の匿名認証や旧 admin.html / user.html の認証監視は、通常ユーザーのOneSignal連携対象に含めない。
 - この監査はリポジトリ内のHTML/JavaScriptを対象にした静的確認。実ブラウザでのログアウト・アカウント切替テストは未実施。
+
+## 追加の静的レビュー（2026-12-18）
+- Apps Scriptの受信JSONは10,000文字を上限にし、超過時はREQUEST_TOO_LARGE、不正JSONはINVALID_JSONとして拒否するようにした。
+- CacheServiceによる1分間の送信回数制限は、キャッシュが期限前に消去される可能性があるため、厳密なセキュリティ境界ではなく補助的な負荷抑制として扱う。管理者権限の検証は毎回Firebase IDトークンとFirestoreルールで行う。
+- Google Apps ScriptのURL Fetch上限は個人アカウントで20,000回/日。現在の送信案は認証確認1回、プロフィール確認2回、OneSignal送信1回の計4回程度/通知となるため、100通知/日なら概算400回/日。ただし、Googleの上限は変更される可能性があるため、運用開始前に公式の最新表を再確認する。
+- Apps Script Webアプリをiframeに埋め込む方式について、2026年7月頃にALLOWALL指定にもかかわらず埋め込みが拒否される不具合報告がGoogle Issue Trackerにあり、検索時点では「Fixed」と表示されている。修正済み表示だけでは対象アカウント・ブラウザでの動作保証にならないため、iframe + postMessage方式は実ブラウザ検証を必須とし、成功するまで本番送信に使わない。
+- HtmlServiceの応答が内部iframeを経由する場合、親ページ側のmessage event.sourceが外側iframeと一致するか、またpostMessageの送信先が最上位ページかを実機で検証する。現在のbridgeはその挙動を未検証であり、現段階では完成扱いにしない。
