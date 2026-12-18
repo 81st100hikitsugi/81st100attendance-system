@@ -22,9 +22,9 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 
 ## デプロイ前の確認
 
-最初に必要なのは、OneSignalではなく**通信確認専用のApps Scriptプロジェクト**です。`apps-script/FrameProbe.gs` だけを貼り付けてテスト用Webアプリとしてデプロイし、iframeの応答経路を確認します。この段階ではOneSignalアプリ、Firebaseキー、実ユーザー情報は不要です。診断コードは認証情報を扱わず、実送信コードと同じプロジェクトへ混在させないでください。
+通信経路の診断（FrameProbe）は実施済みです。Apps Scriptから最上位ページへの応答到達は確認できましたが、イベントの送信元Windowは外側iframeと一致しませんでした。そのため、postMessageによる応答受信は採用せず、現在のbridgeは隠しiframeへのHTTPSフォームPOSTを起動にだけ使い、送信結果はFirestoreの状態記録で確認する方式です。FrameProbeのURLを実送信用URLとして使わないでください。
 
-通信確認が合格した後に限り、別段階として次を設定します。
+次に必要なのは、実送信用コードを診断用とは別のApps Scriptプロジェクトへ配置し、テスト用OneSignalアプリと接続して、実際のフォームPOST・Firestore状態更新を検証することです。
 1. OneSignal側でWeb PushサイトURLを https://81st100hikitsugi.github.io に設定する。
 2. Apps Scriptを「ウェブアプリ」としてデプロイする。実行ユーザーはスクリプト所有者、アクセス権は「全員」。公開URL自体は秘密ではないが、Firebase IDトークンと管理者判定が必須。
 3. Apps Scriptのコードを第三者と共有しない。REST APIキーをソースコード・GitHub・画面へ貼り付けない。
@@ -62,8 +62,8 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 - Apps Scriptの受信JSONは10,000文字を上限にし、超過時はREQUEST_TOO_LARGE、不正JSONはINVALID_JSONとして拒否するようにした。
 - CacheServiceによる1分間の送信回数制限は、キャッシュが期限前に消去される可能性があるため、厳密なセキュリティ境界ではなく補助的な負荷抑制として扱う。管理者権限の検証は毎回Firebase IDトークンとFirestoreルールで行う。
 - Google Apps ScriptのURL Fetch上限は個人アカウントで20,000回/日。現在の送信案は認証確認1回、プロフィール確認2回、OneSignal送信1回の計4回程度/通知となるため、100通知/日なら概算400回/日。ただし、Googleの上限は変更される可能性があるため、運用開始前に公式の最新表を再確認する。
-- Apps Script Webアプリをiframeに埋め込む方式について、2026年7月頃にALLOWALL指定にもかかわらず埋め込みが拒否される不具合報告がGoogle Issue Trackerにあり、検索時点では「Fixed」と表示されている。修正済み表示だけでは対象アカウント・ブラウザでの動作保証にならないため、iframe + postMessage方式は実ブラウザ検証を必須とし、成功するまで本番送信に使わない。
-- HtmlServiceの応答が内部iframeを経由する場合、親ページ側のmessage event.sourceが外側iframeと一致するか、またpostMessageの送信先が最上位ページかを実機で検証する。現在のbridgeはその挙動を未検証であり、現段階では完成扱いにしない。
+- Apps Script Webアプリをiframeに埋め込む方式について、ALLOWALL指定だけで全ブラウザ・全アカウントでの動作が保証されるわけではない。FrameProbeでは最上位ページへの応答到達を確認した一方、event.sourceは外側iframeと一致しなかった。現在のbridgeはpostMessageを使わないため、この送信元照合には依存しない。
+- FrameProbeの診断結果は、実送信用PushSender.gsによるフォームPOST処理、Firebase IDトークン検証、Firestore状態更新の成功を証明するものではない。これらはテスト用OneSignalアプリを使った別プロジェクトでの実機検証が必要。
 
 ## Firestore結果記録方式への変更（2026-12-18）
 
