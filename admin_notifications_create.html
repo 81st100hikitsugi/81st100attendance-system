@@ -148,6 +148,9 @@
         }else if(data.pushStatus==="failed"){
           finished=true;window.clearTimeout(statusTimer);unsubscribe();
           $("statusMessage").textContent="通知一覧には登録済みですが、プッシュ通知の送信に失敗しました（"+String(data.pushCode||"不明")+")。";
+        }else if(data.pushStatus==="unknown"){
+          finished=true;window.clearTimeout(statusTimer);unsubscribe();
+          $("statusMessage").textContent="通知一覧には登録済みです。プッシュ通知の送信結果を確定できませんでした。重複防止のため自動再送はしていません。管理者による確認が必要です。";
         }
       },error=>{
         console.error("Push status listener failed:",error);
