@@ -25,6 +25,7 @@ textarea{height:120px;resize:vertical}#statusMessage{overflow-wrap:anywhere}.but
 <label>対象</label><select id="targetSelect"><option value="">選択してください</option></select>
 <p id="recipientInfo" style="font-size:13px;color:#555;"></p>
 <button class="button" id="sendBtn" type="button" disabled>通知を登録する</button>
+<button class="button" id="transportTestBtn" type="button" disabled style="background:#666;">通信テスト（通知は送信しません）</button>
 </div>
 <script type="module">
 import {collection,getDocs,doc,onSnapshot,serverTimestamp,writeBatch} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
@@ -32,7 +33,7 @@ import {db} from "./shared/firebase.js";
 import {requireAdmin} from "./shared/auth.js";
 import {mountAppShell} from "./shared/app-shell.js?v=20261120-10";
 import {submitPushViaAppsScript} from "./shared/push-bridge.js";
-const $=id=>document.getElementById(id),send=$("sendBtn");
+const $=id=>document.getElementById(id),send=$("sendBtn"),transportTest=$("transportTestBtn");
 const PUSH_SENDER_URL="https://script.google.com/macros/s/AKfycbxxDZdOj68QrrUAfpCopPVrQ0nTt_qSqq11E9ijjArmQv0iBr6G151OSWI6vDR7WdnuhQ/exec";
 // Hard client-side lock: all-recipient delivery cannot be started until a separately reviewed release.
 const ALL_RECIPIENTS_ARMED=true;
@@ -60,8 +61,37 @@ requireAdmin({loginUrl:"./index.html",deniedUrl:"./home.html",
   mountAppShell({active:"attendance",profile,homeHref:"./home.html",logoutUrl:"./index.html",links:[
    {id:"home",label:"ホーム",href:"./home.html"},{id:"attendance",label:"出勤",href:"./employee_home.html"},
    {id:"learning",label:"学習",href:"./learning/index.html"},{id:"wood",label:"木材",href:"./wood/index.html"}]});
-  try{await loadStudents();send.disabled=true;}catch(error){console.error(error);$("statusMessage").textContent="ユーザー一覧を読み込めませんでした。";}
+  try{await loadStudents();send.disabled=true;transportTest.disabled=false;}catch(error){console.error(error);$("statusMessage").textContent="ユーザー一覧を読み込めませんでした。";}
  },onError:error=>{$("statusMessage").textContent=error.message||"管理者権限を確認できませんでした。";}});
+
+transportTest.addEventListener("click",()=>{
+ transportTest.disabled=true;
+ $("statusMessage").textContent="通知を送らない通信テストを実行しています...";
+ const frameName="push_transport_probe_"+crypto.randomUUID().replace(/-/g,"");
+ const iframe=document.createElement("iframe");
+ iframe.name=frameName;iframe.title="通信テスト";iframe.setAttribute("aria-hidden","true");
+ iframe.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;";
+ const form=document.createElement("form");
+ form.method="POST";form.action=PUSH_SENDER_URL;form.target=frameName;
+ form.enctype="application/x-www-form-urlencoded";
+ form.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;";
+ const field=document.createElement("input");field.type="hidden";field.name="payload";
+ // Deliberately omit the Firebase token. PushSender stops at AUTH_REQUIRED
+ // before any Firestore or OneSignal request, so this probe cannot send a notification.
+ field.value=JSON.stringify({diagnostic:"transport-only"});
+ form.append(field);document.body.append(iframe,form);
+ try{
+  form.submit();form.remove();
+  $("statusMessage").textContent="通信テストを送信しました。通知は作成・送信していません。Apps Scriptの「実行数」でdoPostの実行履歴を確認してください。";
+  window.setTimeout(()=>iframe.remove(),30000);
+ }catch(error){
+  iframe.remove();form.remove();
+  console.error("Push transport diagnostic failed:",error);
+  $("statusMessage").textContent="通信テスト自体に失敗しました（"+String(error&&error.name||"送信エラー")+"）。通知は送信していません。";
+ }
+ transportTest.disabled=false;
+});
+
 send.addEventListener("click",async()=>{
  const title=$("titleInput").value.trim(),message=$("messageInput").value.trim(),target=$("targetSelect").value;
  if(target==="__all__"&&!ALL_RECIPIENTS_ARMED){$("statusMessage").textContent="全体配信はまだロックされています。通知の登録も行っていません。";return;}
