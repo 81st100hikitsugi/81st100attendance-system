@@ -105,7 +105,9 @@
     if(!title||!message||!target){$("statusMessage").textContent="タイトル・本文・対象ユーザーをすべて入力してください。";return}
     send.disabled=true;$("statusMessage").textContent="送信中...";
     try{
-      await addDoc(collection(db,"notifications"),{title,message,target,date:serverTimestamp()});
+      // 通知1件につきUUID v4を一度だけ発行し、Push再試行でも同じIDを使えるよう保存する。
+      const pushRequestId=crypto.randomUUID();
+      await addDoc(collection(db,"notifications"),{title,message,target,date:serverTimestamp(),pushRequestId});
       $("statusMessage").textContent="通知を送信しました。";
       $("titleInput").value="";$("messageInput").value="";
     }catch(error){console.error(error);$("statusMessage").textContent="通知を送信できませんでした。通信状態やアクセス権限を確認してください。"}
