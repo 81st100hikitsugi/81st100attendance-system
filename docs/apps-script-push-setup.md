@@ -21,6 +21,10 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 | ONESIGNAL_REST_API_KEY | OneSignal REST API Key（秘密情報） |
 
 ## デプロイ前の確認
+
+最初に必要なのは、OneSignalではなく**通信確認専用のApps Scriptプロジェクト**です。`apps-script/FrameProbe.gs` だけを貼り付けてテスト用Webアプリとしてデプロイし、iframeの応答経路を確認します。この段階ではOneSignalアプリ、Firebaseキー、実ユーザー情報は不要です。診断コードは認証情報を扱わず、実送信コードと同じプロジェクトへ混在させないでください。
+
+通信確認が合格した後に限り、別段階として次を設定します。
 1. OneSignal側でWeb PushサイトURLを https://81st100hikitsugi.github.io に設定する。
 2. Apps Scriptを「ウェブアプリ」としてデプロイする。実行ユーザーはスクリプト所有者、アクセス権は「全員」。公開URL自体は秘密ではないが、Firebase IDトークンと管理者判定が必須。
 3. Apps Scriptのコードを第三者と共有しない。REST APIキーをソースコード・GitHub・画面へ貼り付けない。
@@ -35,6 +39,7 @@ Apps Scriptの「プロジェクトの設定」→「スクリプト プロパ�
 - IDトークンはリクエスト中にのみ使用し、保存・ログ出力しない。
 - 停止済みFirebaseアカウントからの送信は拒否する。
 - 実送信テスト、OneSignal SDK初期化、端末登録、既存Service Workerとの統合は未実施。
+- Apps Script iframe経路の診断用コードは `apps-script/FrameProbe.gs`。必ず独立したテスト用プロジェクトで実行し、実送信コードやAPIキーを設定しない。
 - OneSignalの通知作成APIはUUID v4形式の `idempotency_key` を受け付け、同じキーの重複要求を30日間抑止する仕様。送信処理を組み込む際は、Firestore通知ドキュメントの作成時にUUID v4を一度だけ発行して保存し、Push再試行でもその値を渡す。
 - この試作コードは静的レビューとテスト環境での検証が必要。本番利用可能と判断する前に、失敗時の再送・二重送信・権限剥奪直後の挙動を確認する。
 
