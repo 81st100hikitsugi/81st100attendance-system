@@ -13,7 +13,7 @@
 ## セキュリティ方針
 1. OneSignal REST APIキーをGitHub PagesのHTML/JavaScriptへ絶対に置かない。
 2. Google Apps ScriptのスクリプトプロパティにOneSignal APIキーを保存する。
-3. Firebaseサービスアカウント秘密鍵もGitHubへ置かず、Apps Script側の安全な設定領域だけに保存する。
+3. Firebaseサービスアカウント秘密鍵はこの方式では使用しない。Firestoreの読み書きは検証済み管理者のFirebase IDトークンで行う。
 4. Apps Scriptは受け取ったFirebase IDトークンを検証し、Firestore Security Rulesを通じて送信者のstudents/{uid}.isAdmin == trueを確認する。
 5. Apps ScriptはOneSignal REST APIキーをスクリプトプロパティから読み取り、送信対象を指定UID 1人に限定する。サービスアカウント秘密鍵は使わない。
 6. OneSignal側ではFirebase UIDをexternal_idとして端末と紐づける。
@@ -21,8 +21,8 @@
 8. 端末登録は利用者本人がログインした状態で、本人が操作したときだけ通知許可を求める。ログアウト時のOneSignalユーザー切替・解除動作も確認する。
 
 ## 重要な設計上の注意
-- 現在の試作は、管理者のブラウザからApps Script WebアプリへHTTPSフォームPOSTし、Apps Scriptがその場でOneSignalへ送る同期方式。時間主導トリガーやFirestore送信キューはまだ実装していない。
-- CORSを避けるため隠しiframeを使う案だが、Apps Scriptの実際の応答とpostMessageは未検証。実機テストが通るまで本番接続しない。
+- 現在の試作は、管理者のブラウザからApps Script Webアプリへ隠しiframe経由でHTTPSフォームPOSTし、Apps Scriptがその場でOneSignalへ送る方式。送信結果はFirestoreの通知ドキュメントへ書き戻し、画面はonSnapshotで確認する。時間主導トリガーや独立したFirestore送信キューは実装しない。
+- Apps Scriptの内部iframe構造によりpostMessageの送信元Windowを安全に照合できなかったため、応答メッセージ方式は不採用。隠しiframeのPOSTを起動手段に限定し、Firestoreの状態記録を結果経路にする。実機テストが通るまで本番接続しない。
 - Apps ScriptのLockServiceでレート制限カウンター更新を保護し、OneSignalの `idempotency_key` で重複送信を抑える。論理的な1回の通知につきUUID v4を一度だけ発行し、Firestore通知ドキュメントに保存する。タイムアウト後も同じIDで再試行する。OneSignalの重複抑止期間は30日であり、端末への到達そのものを完全に一回だけ保証するものではない。
 - 送信失敗・処理中断時の再送は、重複通知を避ける運用を決めてから実装する。
 - 通知のFirestore保存とプッシュ配信は別々の結果として扱う。Firestore保存成功・Push失敗を画面で区別する。
@@ -37,11 +37,11 @@
 - iPadOS/Edge PWA、Android、PCの対応範囲を実機確認
 
 ## 実装順序
-1. 準備ブランチで送信中継コードと既存Firestoreルールの整合性を静的レビューする。
+1. 準備ブランチでFirestore結果記録方式の送信中継コードと既存Firestoreルールの整合性を静的レビューする。
 2. OneSignalアプリとApps Scriptをテスト用として作成し、秘密情報はチャットやGitHubへ貼らず各サービス内に設定する。
 3. 既存Service Workerとの統合方法を確定し、端末登録だけを限定テストする。
 4. 利用者本人が明示的に許可した端末だけをUIDへ紐づける。
-5. 管理者の通知作成画面では、Firestore通知保存とPush送信を別処理・別結果として表示する。
+5. 管理者の通知作成画面では、Firestore通知保存とPush送信を別処理・別結果として表示し、送信状態は通知ドキュメントから確認する。
 6. テスト用利用者・端末で送信、失敗、重複、ログアウト・再ログインを検証する。
 7. PC・スマホ・iPadの実機確認後に本番ブランチへ反映する。
 
@@ -89,3 +89,13 @@
 ## 実機検証チェックリスト
 - iframe通信・Service Worker・端末別確認の具体的な手順は `docs/push-notifications-device-test-plan.md` にまとめる。
 - 同チェックリストの合格前に、GAS送信ブリッジやOneSignal SDKを有効化しない。
+
+## Firestore結果記録方式への更新（2026-12-18）
+
+- 診断結果ではtop.postMessageの到達は確認できたが、event.sourceと外側iframeの関係を安全に照合できなかった。このためpostMessageを使った応答方式を廃止。
+- shared/push-bridge.jsは隠しiframeへHTTPSフォームPOSTを行うだけとし、iframeの応答本文やmessageイベントを読み取らない。
+- Apps ScriptはFirebase IDトークンを検証し、送信者のstudents/{uid}.isAdminがtrueであることを確認。対象通知ドキュメントのtarget・pushRequestId・title・messageもPOST内容と一致させる。
+- Apps Scriptはnotifications/{notificationId}へpushStatus・pushCode・pushProviderId・pushUpdatedAtを書き戻す。Firestoreルールでは管理者だけがnotificationsを更新できる。
+- 管理者画面はonSnapshotで状態を確認する。OneSignal APIの受付をacceptedとし、端末への実際の到達・表示とは区別する。
+- PUSH_SENDER_URLは未設定のまま。診断用URLを実送信用として使わない。実送信用GASとテスト用OneSignalアプリの実機確認が済むまでは、画面は通知一覧登録だけを行う。
+- まだOneSignal SDK、端末登録、Service Worker統合、実送信は未実施。main・公開サイト・本番Firestoreルールへの変更も行っていない。
