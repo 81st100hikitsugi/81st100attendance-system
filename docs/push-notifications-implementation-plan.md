@@ -82,8 +82,8 @@
 
 ## 送信中継の追加確認（2026-12-18）
 - Apps ScriptのURL Fetch上限は個人アカウントで20,000回/日。現行案は1通知につき概ね4回のURL Fetchを行うため、100通知/日なら約400回/日が目安。上限は変更され得るため導入前に再確認する。
-- Apps Scriptのiframe埋め込みについて、2026年7月頃にALLOWALLでも拒否される報告がGoogle Issue Trackerにあり、現在はFixed表示。ただし実機・実アカウントでの再確認が必要であり、iframe + postMessageを確定済みの通信方式として扱わない。
-- HtmlServiceは内部iframeを経由する可能性があるため、bridgeのevent.source照合や親ページへのpostMessage経路をブラウザで検証する。現時点ではbridgeは試作であり、通信成功を確認していない。
+- FrameProbeではApps Scriptから最上位ページへの応答到達を確認したが、event.sourceは外側iframeと一致しなかった。postMessage応答方式は採用せず、現在のbridgeは隠しiframeへのHTTPSフォームPOSTのみを起動し、Firestore状態記録を結果経路にする。
+- FrameProbeの診断は完了しているが、実送信用PushSender.gsによるフォームPOST、Firebase IDトークン検証、Firestore状態更新は未検証。ALLOWALL指定だけで各ブラウザのiframe動作が保証されるわけではないため、実送信用コードを別のApps Scriptプロジェクトで実機確認する。
 - Apps Script受信処理には10,000文字の入力上限とJSON形式チェックを追加した。CacheServiceの回数制限は早期消去される可能性があるため補助的な負荷抑制とし、認証・管理者権限の検証の代わりにはしない。
 
 ## 実機検証チェックリスト
