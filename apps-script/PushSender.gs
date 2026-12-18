@@ -32,7 +32,8 @@ function doPost(e) {
 
   // The parent page does not trust or consume iframe messages. It observes
   // the notification document in Firestore for the authoritative result.
-  return HtmlService.createHtmlOutput("<!doctype html><meta charset=\"utf-8\"><title>処理完了</title>");
+  return HtmlService.createHtmlOutput("<!doctype html><meta charset=\"utf-8\"><title>処理完了</title>")
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function sendForVerifiedAdmin_(request) {
