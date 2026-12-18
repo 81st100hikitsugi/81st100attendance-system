@@ -105,6 +105,8 @@ send.addEventListener("click",async()=>{
  if(!recipients.length||recipients.length>100){$("statusMessage").textContent="対象人数が送信上限を超えています。";return;}
  if(target==="__all__"&&!window.confirm("全員"+recipients.length+"人が対象です。通知一覧に登録し、プッシュ送信を依頼します。続行しますか？"))return;
  send.disabled=true;$("statusMessage").textContent="通知を登録しています...";
+ let stage="Firestoreへの通知登録";
+ let notificationRegistered=false;
  try{
   const requestId=crypto.randomUUID(),batchId=crypto.randomUUID(),batch=writeBatch(db),items=[];
   for(const uid of recipients){
@@ -114,6 +116,7 @@ send.addEventListener("click",async()=>{
     date:serverTimestamp(),pushStatus:"queued",pushCode:"QUEUED",pushUpdatedAt:serverTimestamp()});
   }
   await batch.commit();
+  notificationRegistered=true;
   $("titleInput").value="";$("messageInput").value="";
   $("statusMessage").textContent="通知一覧への登録が完了しました。プッシュ送信結果を確認しています...";
   const refs=items.map(x=>doc(db,"notifications",x.notificationId));
@@ -134,10 +137,19 @@ send.addEventListener("click",async()=>{
     }
    }};
   refs.forEach((ref,i)=>unsubs.push(onSnapshot(ref,snap=>{if(snap.exists()){states.set(items[i].uid,snap.data().pushStatus||"queued");finish();}})));
+  stage="Firebase認証トークンの取得";
   const idToken=await currentUser.getIdToken();
+  stage="Apps Scriptへの送信依頼";
   submitPushViaAppsScript({scriptUrl:PUSH_SENDER_URL,idToken,recipients:items,title,message,requestId,batchId});
   window.setTimeout(()=>{if(!done){unsubs.forEach(fn=>fn());$("statusMessage").textContent="通知一覧には登録済みです。プッシュ結果の確認に時間がかかっています。";}},60000);
- }catch(error){console.error(error);$("statusMessage").textContent="通知登録または送信依頼に失敗しました。管理者に確認してください。";}
+ }catch(error){
+  const errorName=String(error?.name||"Error").slice(0,60);
+  const errorMessage=String(error?.message||"詳細不明").replace(/[\\r\\n]+/g," ").slice(0,180);
+  console.error("Push request failed (no credentials logged):",{stage,errorName,errorMessage});
+  $("statusMessage").textContent=notificationRegistered
+   ?"通知はFirestoreに登録済みです。プッシュ送信依頼で失敗しました（"+stage+" / "+errorName+": "+errorMessage+"）。二重送信防止のため再送信せず、管理者に確認してください。"
+   :"通知登録に失敗しました（"+stage+" / "+errorName+": "+errorMessage+"）。通知が登録されていないことを確認してから対応してください。";
+ }
  finally{updateTargetInfo();}
 });
 </script>
