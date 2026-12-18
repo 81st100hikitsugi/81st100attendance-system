@@ -108,10 +108,10 @@
     list.replaceChildren();
     try{
       await persistenceReady;
-      const q=query(collection(db,"notifications"),where("target","==",uid),orderBy("date","desc"));
+      const q=query(collection(db,"notifications"),where("target","==",uid));
       const snapshot=await readNotifications(q);
       if(snapshot.empty){const li=document.createElement("li");li.textContent="通知はありません";list.append(li);return}
-      for(const entry of snapshot.docs){
+      const orderedDocs=[...snapshot.docs].sort((a,b)=>{\n        const getMillis=value=>value&&typeof value.toMillis==="function"?value.toMillis():0;\n        return getMillis(b.data().date)-getMillis(a.data().date);\n      });\n      for(const entry of orderedDocs){
         const data=entry.data(),li=document.createElement("li");
         const title=document.createElement("div");title.className="title";title.textContent=data.title||"（タイトルなし）";
         const message=document.createElement("div");message.textContent=data.message||"";
