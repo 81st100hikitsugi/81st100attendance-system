@@ -36,7 +36,10 @@ function loadOneSignal() {
       script.src = SDK_URL;
       script.async = true;
       script.dataset.onesignalPageSdk = "true";
-      script.onerror = () => reject(new Error("OneSignal SDK could not be loaded."));
+      script.onerror = () => {
+        script.remove();
+        reject(new Error("OneSignal SDK could not be loaded."));
+      };
       document.head.append(script);
     }
   });
