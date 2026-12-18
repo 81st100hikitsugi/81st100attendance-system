@@ -168,3 +168,9 @@
 - `optIn()` 後に `optedIn === true` を確認できた場合だけFirebase UIDをOneSignalへ紐づける。許可拒否・購読不成立時は紐づけない。
 - これはAPIの役割の違いを反映した静的修正。ブラウザー別の実際の購読成立は、分離したテスト環境で確認する。
 - 公式仕様: https://github.com/OneSignal/OneSignal-Website-SDK/blob/main/MIGRATION_GUIDE.md
+
+
+## 構文確認（2026-12-18）
+
+- `shared/onesignal.js`、`apps-script/PushSender.gs`、`shared/push-bridge.js`、`service-worker.js`、`admin_notifications_create.html` と `employee_notifications.html` の各インラインmodule scriptについて、JavaScript構文の静的パース確認を実施し、すべて成功。
+- module scriptは外部importを取り除いて構文パースし、`import.meta.url` はテスト用URLに置き換えて確認した。これは構文確認であり、ブラウザー実行・SDK通信・Apps Script実行・実機Pushの成功を意味しない。
