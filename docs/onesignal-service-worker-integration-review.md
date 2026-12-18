@@ -17,16 +17,23 @@
 - 参考: https://github.com/OneSignal/OneSignal-Website-SDK/blob/main/MIGRATION_GUIDE.md
 - 参考: https://github.com/OneSignal/react-onesignal
 
-## 現時点の設計判断
+## 現時点の設計判断（公式セットアップ確認後）
 
-有力な候補は、既存の `service-worker.js` を維持し、そのworkerにOneSignalのworker SDKを読み込ませ、ページ側のOneSignal初期化でも同じworker URLとアプリのscopeを指定する方法。
+OneSignal公式の現行Web SDKセットアップでは、既存PWAがService Workerを使用している場合、OneSignal workerをサブディレクトリへ分離して競合を避ける方法が案内されている。
 
-ただし、公式SDKの設定項目が存在することは、既存のキャッシュ処理・install / activate / fetchとの共存を保証しない。実機での検証前に既存workerへ `importScripts` を追加しない。
+このリポジトリでは次の構成を採用する。
+
+- 既存PWA worker: `service-worker.js`（root scope、変更しない）
+- OneSignal worker: `push/onesignal/OneSignalSDKWorker.js`
+- OneSignal workerの内容: `importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js")`
+- OneSignal初期化時に `serviceWorkerPath` と `serviceWorkerParam.scope` を指定し、GitHub Pagesのアプリサブパス配下の `push/onesignal/` を使用する。
+
+専用scopeでのPush購読・受信が成立するかは実機で確認する。OneSignal workerが既存アプリページを制御する必要があると判明した場合も、root scopeへの拡張ヘッダーを設定できないGitHub Pagesの制約を踏まえ、既存PWA workerを壊さない代替案を再検討する。
 
 ## 次の検証順序
 
-1. 本番とは分離した検証ブランチで、既存workerのコピーを使う統合テスト案を作る。
-2. ページ側で `serviceWorkerPath` と `serviceWorkerParam.scope` がGitHub Pagesの実際のアプリサブパスを指すことを確認する。
+1. 本番とは分離した検証ブランチで、OneSignal専用workerをサブディレクトリに配置する。
+2. ページ側で `serviceWorkerPath` と `serviceWorkerParam.scope` がGitHub Pagesの実際のアプリサブパス配下の `push/onesignal/` を指すことを確認する。
 3. SDK初期化だけを確認し、通知許可は自動要求しない。
 4. 利用者本人が明示的に操作した場合だけ購読を要求する。
 5. 既存キャッシュ、画面遷移、オフライン動作が維持されることを確認する。
@@ -34,7 +41,7 @@
 
 ## 未実施・禁止事項
 
-- このレビューではソースコードを変更していない。
+- このレビューに基づき、準備ブランチ `feature/onesignal-sdk-integration` に専用workerファイルと関連文書の更新を追加した。既存root workerとページ側初期化コードは変更していない。
 - OneSignal SDK初期化、端末登録、通知許可要求、実送信は未実施。
 - 本番Apps Scriptのデプロイ、`PUSH_SENDER_URL` の設定、mainへのマージ、GitHub Pagesへの公開は行わない。
 - iPad Edge PWAでのWeb Push対応は未確認であり、対応済みと扱わない。
