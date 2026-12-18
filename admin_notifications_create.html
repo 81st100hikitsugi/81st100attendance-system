@@ -81,7 +81,7 @@
   const $=id=>document.getElementById(id);
   const send=$("sendBtn");
   // 実際のPushSenderをデプロイした後に設定する。診断用URLは絶対に指定しない。
-  const PUSH_SENDER_URL="";
+  const PUSH_SENDER_URL="https://script.google.com/macros/s/AKfycbxxDZdOj68QrrUAfpCopPVrQ0nTt_qSqq11E9ijjArmQv0iBr6G151OSWI6vDR7WdnuhQ/exec";
   // 初回の本番動作確認中は、誤配信防止のため管理者本人以外を選べない。
   const PUSH_SELF_TEST_ONLY=true;
   let currentUser=null;
