@@ -82,14 +82,16 @@
     const button=$("enablePushBtn");
     if(!signedInUid){$("pushStatus").textContent="ログイン状態を確認できません。ページを再読み込みしてください。";return}
     button.disabled=true;$("pushStatus").textContent="通知設定を確認しています...";
+    let enabled=false;
     try{
       const result=await enableOneSignalForUser(signedInUid);
+      enabled=result.enabled===true;
       if(result.enabled){$("pushStatus").textContent="この端末のプッシュ通知を有効にしました。";button.textContent="通知は有効です";}
       else{$("pushStatus").textContent="通知が許可されませんでした。ブラウザの通知設定も確認してください。";}
     }catch(error){
       console.warn("Push opt-in failed:",error);
       $("pushStatus").textContent="通知を有効にできませんでした。この端末・ブラウザがWeb Pushに対応しているか確認してください。";
-    }finally{button.disabled=false;}
+    }finally{button.disabled=enabled;}
   });
   function showError(message){$("statusMessage").textContent=message}
   function formatDate(value){
@@ -126,13 +128,6 @@
     loginUrl:"./index.html",
     onReady:async({user,profile})=>{
       signedInUid=user.uid;
-      const pushReady=await prepareOneSignal();
-      if(pushReady){
-        await syncOneSignalUser(user.uid);
-        $("enablePushBtn").disabled=false;
-      }else{
-        $("pushStatus").textContent="プッシュ通知の準備ができませんでした。通常の通知一覧は引き続き利用できます。";
-      }
       mountAppShell({active:"attendance",profile,homeHref:"./home.html",logoutUrl:"./index.html",links:[
         {id:"home",label:"ホーム",href:"./home.html"},
         {id:"attendance",label:"出勤",href:"./employee_home.html"},
@@ -142,6 +137,12 @@
       const name=profile?.name||user.email||"ユーザー";
       $("userName").textContent="ようこそ、"+name+" さん";
       showError(name+" さんの通知");
+      // 通知一覧と共通シェルを先に表示し、OneSignal初期化で画面表示を待たせない。
+      void prepareOneSignal().then(async(pushReady)=>{
+        if(!pushReady){$("pushStatus").textContent="プッシュ通知の準備ができませんでした。通常の通知一覧は引き続き利用できます。";return;}
+        await syncOneSignalUser(user.uid);
+        $("enablePushBtn").disabled=false;
+      });
       await loadNotifications(user.uid);
     },
     onError:()=>showError("ユーザー情報を確認できませんでした。")
