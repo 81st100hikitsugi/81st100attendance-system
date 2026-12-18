@@ -23,17 +23,20 @@
    - `event.source === iframe.contentWindow` がtrueかfalseか
    - メッセージのnonceが送信時のnonceと一致するか
    - iframe内部のラッパーを経由したときに、親ページまでメッセージが届くか
+   - 応答HTMLから `parent.postMessage` で送った場合と `top.postMessage` で送った場合の到達先の違い
+   - `window.parent` / `window.top` のフレーム階層（値やURLではなく階層数・関係だけ）
 
 ### 1-B. 合格条件
 
 - iframeがブロックされず読み込まれる。
-- 親ページで応答を受信できる。
-- 応答の送信元originを許可リストで検証できる。
+- 最上位の親ページで応答を受信できる。
+- `parent` / `top` のどちらを使うか、実測結果に基づいて決定できる。
+- 応答の送信元originを、実測したGoogle側originに限定して検証できる。
 - リクエストごとのnonceを照合できる。
 - 応答がない場合はタイムアウトし、Firestore通知保存結果とPush結果を混同しない。
 - ChromeとEdgeの両方で同じ結果になる。
 
-`event.source` が外側iframeと一致しない場合、source検証を単純に外すだけで済ませない。実際のフレーム階層・originを確認し、nonceと送信元originを含む安全な検証方式を再設計する。GASの内部フレーム構造を推測で決め打ちしない。
+`event.source` が外側iframeと一致しない場合、source検証を単純に外すだけで済ませない。Apps Script HTML Serviceはiframe sandboxで動作するため、外側のWebアプリiframeとHTML本文の実行フレームが別になる可能性を確認する。`parent.postMessage` が中間フレームに届くのか、`top.postMessage` が最上位ページに届くのかをテスト専用応答で比較する。実際のフレーム階層・originを確認し、nonceと送信元originを含む安全な検証方式を再設計する。GASの内部フレーム構造を推測で決め打ちしない。
 
 ### 1-C. 不合格時
 
