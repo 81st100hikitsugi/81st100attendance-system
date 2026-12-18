@@ -52,6 +52,16 @@ function loadOneSignal() {
   return oneSignalPromise;
 }
 
+export async function prepareOneSignal() {
+  try {
+    await loadOneSignal();
+    return true;
+  } catch (error) {
+    console.warn("OneSignalを初期化できませんでした。", error);
+    return false;
+  }
+}
+
 export async function syncOneSignalUser(uid) {
   if (!uid) return false;
   try {
@@ -82,9 +92,9 @@ export async function enableOneSignalForUser(uid) {
 }
 
 export async function logoutOneSignal() {
-  if (!oneSignalPromise) return;
   try {
-    const OneSignal = await oneSignalPromise;
+    // SDKは通常ページでは読み込まないため、ログアウト時に必要な場合だけ初期化する。
+    const OneSignal = await loadOneSignal();
     await OneSignal.logout();
   } catch (error) {
     console.warn("OneSignalのログアウト解除を確認できませんでした。", error);
