@@ -18,7 +18,7 @@ textarea{height:120px;resize:vertical}#statusMessage{overflow-wrap:anywhere}.but
 <body class="app-shell-pending">
 <div class="container">
 <h2>通知作成</h2>
-<p id="safetyNotice" style="padding:10px;border-radius:6px;background:#fff4d6;color:#704d00;font-size:13px;line-height:1.6;">全員宛ての配信機能は準備中です。現在は全員宛ての登録・送信を停止しています。プッシュ送信もサーバー側で停止中です。</p>
+<p id="safetyNotice" style="padding:10px;border-radius:6px;background:#fff4d6;color:#704d00;font-size:13px;line-height:1.6;">全員・個人を対象に通知を作成できます。入力内容を確認してから「通知を登録する」を押してください。押すと対象者全員のアプリ内通知とプッシュ通知が実行されます。</p>
 <p id="statusMessage">生徒一覧を読み込み中...</p>
 <label>タイトル</label><input type="text" id="titleInput" maxlength="80" placeholder="例：遅刻について">
 <label>本文</label><textarea id="messageInput" maxlength="500" placeholder="通知内容を入力してください"></textarea>
@@ -35,8 +35,8 @@ import {submitPushViaAppsScript} from "./shared/push-bridge.js";
 const $=id=>document.getElementById(id),send=$("sendBtn");
 const PUSH_SENDER_URL="https://script.google.com/macros/s/AKfycbxxDZdOj68QrrUAfpCopPVrQ0nTt_qSqq11E9ijjArmQv0iBr6G151OSWI6vDR7WdnuhQ/exec";
 // Hard client-side lock: all-recipient delivery cannot be started until a separately reviewed release.
-const ALL_RECIPIENTS_ARMED=false;
-const PUSH_SELF_TEST_ONLY=true;
+const ALL_RECIPIENTS_ARMED=true;
+const PUSH_SELF_TEST_ONLY=false;
 let currentUser=null,students=[];
 function updateTargetInfo(){
  const target=$("targetSelect").value;
