@@ -61,8 +61,8 @@
   <p id="statusMessage">読み込み中...</p>
   <section id="pushSettings" aria-labelledby="pushHeading" style="margin:12px 0;padding:12px;background:#f3f7fc;border-radius:8px;">
     <strong id="pushHeading">プッシュ通知</strong>
-    <p id="pushDescription" style="font-size:13px;line-height:1.6;">この端末で通知を受け取るには、下のボタンから通知を有効にしてください。通知の許可を求める画面は、ボタンを押したときだけ表示されます。</p>
-    <button id="enablePushBtn" type="button" style="width:100%;padding:10px;border:0;border-radius:6px;background:#2878c8;color:white;font:inherit;">この端末で通知を有効にする</button>
+    <p id="pushDescription" style="font-size:13px;line-height:1.6;">この端末で通知を受け取るには、下のボタンから通知を有効にしてください。端末の購読情報は通知配信サービスOneSignalで管理されます。通知の許可を求める画面は、ボタンを押したときだけ表示されます。</p>
+    <button id="enablePushBtn" type="button" disabled style="width:100%;padding:10px;border:0;border-radius:6px;background:#2878c8;color:white;font:inherit;">この端末で通知を有効にする</button>
     <p id="pushStatus" role="status" style="font-size:13px;margin-bottom:0;"></p>
   </section>
 
@@ -74,7 +74,7 @@
   import {db,persistenceReady} from "./shared/firebase.js";
   import {requireUser} from "./shared/auth.js";
   import {mountAppShell} from "./shared/app-shell.js?v=20261120-10";
-  import {enableOneSignalForUser} from "./shared/onesignal.js";
+  import {enableOneSignalForUser,prepareOneSignal,syncOneSignalUser} from "./shared/onesignal.js";
 
   const $=id=>document.getElementById(id);
   let signedInUid=null;
@@ -126,6 +126,13 @@
     loginUrl:"./index.html",
     onReady:async({user,profile})=>{
       signedInUid=user.uid;
+      const pushReady=await prepareOneSignal();
+      if(pushReady){
+        await syncOneSignalUser(user.uid);
+        $("enablePushBtn").disabled=false;
+      }else{
+        $("pushStatus").textContent="プッシュ通知の準備ができませんでした。通常の通知一覧は引き続き利用できます。";
+      }
       mountAppShell({active:"attendance",profile,homeHref:"./home.html",logoutUrl:"./index.html",links:[
         {id:"home",label:"ホーム",href:"./home.html"},
         {id:"attendance",label:"出勤",href:"./employee_home.html"},
