@@ -40,8 +40,6 @@ function sendForVerifiedAdmin_(request) {
   const props = PropertiesService.getScriptProperties();
   const apiKey = requiredProperty_(props, "FIREBASE_API_KEY");
   const projectId = requiredProperty_(props, "FIREBASE_PROJECT_ID");
-  const oneSignalAppId = requiredProperty_(props, "ONESIGNAL_APP_ID");
-  const oneSignalKey = requiredProperty_(props, "ONESIGNAL_REST_API_KEY");
 
   const idToken = String(request.idToken || "");
   const targetUid = String(request.targetUid || "");
@@ -79,7 +77,8 @@ function sendForVerifiedAdmin_(request) {
   // This prevents using a valid admin token to update an unrelated notification.
   const notification = getNotification_(projectId, notificationId, idToken);
   if (!notification) throw new Error("NOTIFICATION_NOT_FOUND");
-  if (notification.target !== targetUid || notification.pushRequestId !== requestId) {
+  if (notification.target !== targetUid || notification.pushRequestId !== requestId ||
+      notification.title !== title || notification.message !== message) {
     throw new Error("NOTIFICATION_MISMATCH");
   }
 
@@ -92,6 +91,8 @@ function sendForVerifiedAdmin_(request) {
   });
 
   try {
+    const oneSignalAppId = requiredProperty_(props, "ONESIGNAL_APP_ID");
+    const oneSignalKey = requiredProperty_(props, "ONESIGNAL_REST_API_KEY");
     enforceRateLimit_(adminUid);
 
     const payload = {
@@ -174,7 +175,9 @@ function getNotification_(projectId, notificationId, idToken) {
   const fields = (JSON.parse(response.getContentText()).fields || {});
   return {
     target: fields.target && fields.target.stringValue || "",
-    pushRequestId: fields.pushRequestId && fields.pushRequestId.stringValue || ""
+    pushRequestId: fields.pushRequestId && fields.pushRequestId.stringValue || "",
+    title: fields.title && fields.title.stringValue || "",
+    message: fields.message && fields.message.stringValue || ""
   };
 }
 
