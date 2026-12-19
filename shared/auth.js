@@ -1,7 +1,7 @@
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { auth, db, persistenceReady } from "./firebase.js";
-import { mountAppShell } from "./app-shell.js?v=20261219-12";
+import { mountAppShell } from "./app-shell.js?v=20261220-13";
 
 export async function getUserProfile(user) {
   if (!user) return null;
@@ -19,18 +19,13 @@ function showAuthLoadingScreen() {
   const screen = document.createElement("div");
   screen.id = "auth-loading-screen";
   screen.className = "auth-loading-screen";
-  screen.setAttribute("role", "status");
-  screen.setAttribute("aria-live", "polite");
   const content = document.createElement("div");
   content.className = "auth-loading-content";
   const mark = document.createElement("div");
   mark.className = "auth-loading-mark";
   mark.setAttribute("aria-hidden", "true");
   mark.textContent = "業";
-  const caption = document.createElement("p");
-  caption.className = "auth-loading-caption";
-  caption.textContent = "ログイン状態を確認しています...";
-  content.append(mark, caption);
+  content.append(mark);
   screen.append(content);
   document.body.append(screen);
 }
