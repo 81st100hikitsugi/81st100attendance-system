@@ -52,8 +52,31 @@ function verifyOneSignalApiKey_() {
   const appId = requiredProperty_(props, "ONESIGNAL_APP_ID");
   const apiKey = requiredProperty_(props, "ONESIGNAL_REST_API_KEY");
   logOneSignalKeyMetadata_(props);
-  // Read-only endpoint: confirms the App API Key without creating or sending
-  // a notification and without requiring a particular OneSignal user.
+  // First check app-level authentication against the app configuration
+  // endpoint. This is read-only and never creates or sends a notification.
+  const appUrl = "https://api.onesignal.com/apps/" + encodeURIComponent(appId) + "?view=config";
+  let appResponse;
+  try {
+    appResponse = UrlFetchApp.fetch(appUrl, {
+      method: "get",
+      headers: { Authorization: "Key " + apiKey },
+      muteHttpExceptions: true
+    });
+  } catch (_) {
+    throw new Error("ONESIGNAL_APP_AUTH_CONNECTION_FAILED");
+  }
+  const appCode = appResponse.getResponseCode();
+  console.log("OneSignal app-auth diagnostic:", "HTTP " + appCode);
+  if (appCode !== 200) {
+    const appBody = sanitizeProviderDetail_(appResponse.getContentText());
+    console.error("OneSignal app-auth response:", "HTTP " + appCode + (appBody ? " / " + appBody : ""));
+    if (appCode === 401) throw new Error("ONESIGNAL_APP_AUTH_REJECTED_HTTP_401");
+    if (appCode === 403) throw new Error("ONESIGNAL_APP_AUTH_FORBIDDEN_HTTP_403");
+    throw new Error("ONESIGNAL_APP_AUTH_CHECK_HTTP_" + appCode);
+  }
+
+  // Then check the notification-list endpoint separately. Both requests are
+  // read-only; neither creates nor sends a notification.
   const url = "https://api.onesignal.com/notifications?app_id=" +
     encodeURIComponent(appId) + "&limit=1";
   let response;
