@@ -136,6 +136,7 @@ function sendForVerifiedAdmin_(request) {
   }));
 
   let finalStatus;
+  let providerDetail = "";
   try {
     const oneSignalAppId = requiredProperty_(props, "ONESIGNAL_APP_ID");
     const oneSignalKey = requiredProperty_(props, "ONESIGNAL_REST_API_KEY");
@@ -157,10 +158,12 @@ function sendForVerifiedAdmin_(request) {
       });
     } catch (_) { throw new Error("PROVIDER_RESULT_UNKNOWN"); }
     const code = response.getResponseCode();
+    const responseText = response.getContentText();
+    providerDetail = "HTTP " + code + (responseText ? " / " + sanitizeProviderDetail_(responseText) : "");
     if (code >= 500) throw new Error("PROVIDER_RESULT_UNKNOWN");
     if (code < 200 || code >= 300) throw new Error("PUSH_PROVIDER_REJECTED_HTTP_" + code);
     let data;
-    try { data = JSON.parse(response.getContentText()); } catch (_) { throw new Error("PROVIDER_RESULT_UNKNOWN"); }
+    try { data = JSON.parse(responseText); } catch (_) { throw new Error("PROVIDER_RESULT_UNKNOWN"); }
     if (!data || typeof data !== "object" || Array.isArray(data) || typeof data.id !== "string") {
       throw new Error("PROVIDER_RESULT_UNKNOWN");
     }
@@ -168,14 +171,14 @@ function sendForVerifiedAdmin_(request) {
       throw new Error("PROVIDER_RESULT_UNKNOWN");
     }
     finalStatus = data.id
-      ? { pushStatus: "accepted", pushCode: "ACCEPTED_BY_ONESIGNAL", pushProviderId: data.id }
-      : { pushStatus: "no_device", pushCode: "NO_SUBSCRIBED_DEVICE", pushProviderId: "" };
+      ? { pushStatus: "accepted", pushCode: "ACCEPTED_BY_ONESIGNAL", pushProviderId: data.id, pushDetail: providerDetail }
+      : { pushStatus: "no_device", pushCode: "NO_SUBSCRIBED_DEVICE", pushProviderId: "", pushDetail: providerDetail };
   } catch (error) {
     const code = safeErrorCode_(error);
     const status = code === "PROVIDER_RESULT_UNKNOWN" ? "unknown" : "failed";
     recipients.forEach(item => {
       try { updateNotificationStatus_(projectId, String(item.notificationId), idToken, {
-        pushStatus: status, pushCode: code, pushProviderId: ""
+        pushStatus: status, pushCode: code, pushProviderId: "", pushDetail: providerDetail || code
       }); } catch (writeError) { console.error("Could not persist push status:", safeErrorCode_(writeError)); }
     });
     throw error;
@@ -221,11 +224,13 @@ function getNotification_(projectId, id, idToken) {
 function updateNotificationStatus_(projectId, id, idToken, status) {
   const url = firestoreDocumentUrl_(projectId, "notifications/" + id) +
     "?updateMask.fieldPaths=pushStatus&updateMask.fieldPaths=pushCode" +
-    "&updateMask.fieldPaths=pushProviderId&updateMask.fieldPaths=pushUpdatedAt&currentDocument.exists=true";
+    "&updateMask.fieldPaths=pushProviderId&updateMask.fieldPaths=pushDetail" +
+    "&updateMask.fieldPaths=pushUpdatedAt&currentDocument.exists=true";
   const fields = {
     pushStatus: { stringValue: status.pushStatus },
     pushCode: { stringValue: status.pushCode },
     pushProviderId: { stringValue: status.pushProviderId || "" },
+    pushDetail: { stringValue: String(status.pushDetail || "").slice(0, 500) },
     pushUpdatedAt: { timestampValue: new Date().toISOString() }
   };
   const response = UrlFetchApp.fetch(url, {
@@ -249,6 +254,9 @@ function sha256_(value) {
   return Utilities.base64EncodeWebSafe(
     Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8)
   ).replace(/=+$/g, "");
+}
+function sanitizeProviderDetail_(value) {
+  return String(value || "").replace(/[\r\n]+/g, " ").replace(/(Authorization|Bearer|Key)\s+[^\s,}]+/gi, "$1 [redacted]").slice(0, 350);
 }
 function safeErrorCode_(error) {
   const message = String(error && error.message || "");
