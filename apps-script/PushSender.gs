@@ -256,7 +256,7 @@ function sha256_(value) {
   ).replace(/=+$/g, "");
 }
 function sanitizeProviderDetail_(value) {
-  return String(value || "").replace(/[\\r\\n]+/g, " ").replace(/(Authorization|Bearer|Key)\\s+[^\\s,}]+/gi, "$1 [redacted]").slice(0, 350);
+  return String(value || "").replace(/[\r\n]+/g, " ").replace(/(Authorization|Bearer|Key)\s+[^\s,}]+/gi, "$1 [redacted]").slice(0, 350);
 }
 function safeErrorCode_(error) {
   const message = String(error && error.message || "");
