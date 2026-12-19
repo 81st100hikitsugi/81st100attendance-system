@@ -1,13 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="角材">
-  <!-- 斜めに置いた一本の角材 -->
-  <path d="M5.1 8.2 15.8 3.8l4.1 2.1v10.2l-10.7 4.1-4.1-2.1Z" fill="#d8b58a"/>
-  <!-- 上面 -->
-  <path d="m5.1 8.2 10.7-4.4 4.1 2.1-10.7 4.4Z" fill="#ead2b2"/>
-  <!-- 側面 -->
-  <path d="m9.2 10.3 10.7-4.4v10.2L9.2 20.2Z" fill="#bd9368"/>
-  <!-- 手前の木口 -->
-  <path d="m5.1 8.2 4.1 2.1v9.9l-4.1-2.1Z" fill="#e0c29e"/>
-  <!-- 木目 -->
-  <path d="m6.2 9.1 1.8.9v7.1l-1.8-.9Z" stroke="#a77d55" stroke-width=".8"/>
-  <path d="m11 8.2 7.4-3.1M11 11.1l7.4-3.1M11 14l7.4-3.1" stroke="#8e6949" stroke-width=".75" opacity=".8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="木材">
+  <path d="m4 8 10-4 6 3v10l-10 4-6-3Z"/>
+  <path d="m4 8 6 3 10-4M10 11v10"/>
+  <path d="m7 9.5 10-4M7 16.5l1.5.8M13 9.8l4-1.6M13 13l4-1.6M13 16.2l4-1.6"/>
 </svg>
