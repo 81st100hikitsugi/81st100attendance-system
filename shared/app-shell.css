@@ -549,3 +549,13 @@ body.notification-page:has(.app-shell) > nav.app-bottom-nav .app-nav-icon {
 body.notification-page:is(.app-shell-pending,.app-shell-ready) {
   padding-bottom: calc(72px + env(safe-area-inset-bottom)) !important;
 }
+
+
+/* 認証確認中：アプリのロゴを中央に表示し、画面準備完了まで覆う。 */
+.auth-loading-screen { position:fixed; z-index:20000; inset:0; display:grid; place-items:center; background:#f3f5f8; opacity:1; transition:opacity .18s ease; }
+.auth-loading-screen.is-leaving { opacity:0; pointer-events:none; }
+.auth-loading-content { display:grid; justify-items:center; gap:16px; }
+.auth-loading-mark { display:grid; place-items:center; width:76px; height:76px; border-radius:20px; background:#2878c8; color:#fff; font:800 36px/1 system-ui,-apple-system,"Segoe UI",sans-serif; box-shadow:0 8px 24px rgba(40,120,200,.22); animation:auth-icon-breathe 1.5s ease-in-out infinite; }
+.auth-loading-caption { margin:0; color:#667085; font-size:.9rem; letter-spacing:.04em; }
+@keyframes auth-icon-breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.045); } }
+@media (prefers-reduced-motion:reduce) { .auth-loading-mark { animation:none; } .auth-loading-screen { transition:none; } }
