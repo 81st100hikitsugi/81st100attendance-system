@@ -51,6 +51,7 @@ function verifyOneSignalApiKey_() {
   const props = PropertiesService.getScriptProperties();
   const appId = requiredProperty_(props, "ONESIGNAL_APP_ID");
   const apiKey = requiredProperty_(props, "ONESIGNAL_REST_API_KEY");
+  logOneSignalKeyMetadata_(props);
   // Read-only endpoint: confirms the App API Key without creating or sending
   // a notification and without requiring a particular OneSignal user.
   const url = "https://api.onesignal.com/notifications?app_id=" +
@@ -284,6 +285,21 @@ function requiredProperty_(props, name) {
   // Accept a copied value with or without the OneSignal header prefix.
   return name === "ONESIGNAL_REST_API_KEY" ? value.replace(/^Key\s+/i, "") : value;
 }
+function logOneSignalKeyMetadata_(props) {
+  const raw = String(props.getProperty("ONESIGNAL_REST_API_KEY") || "");
+  const trimmed = raw.trim();
+  const withoutHeader = trimmed.replace(/^Key\\s+/i, "");
+  // Log shape only. Never log the key, a substring, or a reversible fingerprint.
+  console.log("OneSignal API key metadata:", JSON.stringify({
+    rawLength: raw.length,
+    trimmedLength: trimmed.length,
+    startsWithAppKeyPrefix: withoutHeader.startsWith("os_v2_app_"),
+    hasOuterWhitespace: raw !== trimmed,
+    hasWhitespaceInsideValue: /\\s/.test(withoutHeader),
+    hasAuthorizationPrefixStored: /^Key\\s+/i.test(trimmed)
+  }));
+}
+
 function sha256_(value) {
   return Utilities.base64EncodeWebSafe(
     Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8)
