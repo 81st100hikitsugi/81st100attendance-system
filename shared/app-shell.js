@@ -67,7 +67,7 @@ export function mountAppShell({
         const iconFile = NAV_ICON_FILES[iconKey];
         if (iconFile) {
           const iconUrl = new URL(iconFile, NAV_ICON_BASE);
-          if (iconKey === "wood") iconUrl.searchParams.set("v", "20261219-3");
+          if (iconKey === "wood") iconUrl.searchParams.set("v", "20261219-4");
           icon.src = iconUrl.href;
         }
         let label = link.querySelector(".app-nav-label");
@@ -95,27 +95,21 @@ export function mountAppShell({
   const backConfig = PAGE_BACK_LINKS.find((item) => currentPath.endsWith(item.path));
 
   if (backConfig) {
-    // 下層ページ：戻るボタンとページ名を一体化したヘッダー
     header.className = "app-page-header";
-
     const backLink = document.createElement("a");
     backLink.className = "app-page-back-link";
     backLink.href = backConfig.href;
     backLink.textContent = "＜";
     backLink.title = backConfig.label;
     backLink.setAttribute("aria-label", backConfig.label);
-
     const pageTitle = document.createElement("h1");
     pageTitle.className = "app-page-header-title";
     pageTitle.textContent = (document.title || "ページ").split(" - ")[0].trim();
-
     header.append(backLink, pageTitle);
   } else {
-    // 各システムのホーム：ユーザー情報欄を廃止し、システム名だけを表示
     header.className = "app-home-header";
     const title = document.createElement("h1");
     title.className = "app-home-header-title";
-
     if (currentPath.endsWith("/learning/index.html")) {
       title.textContent = "学習情報管理";
     } else if (currentPath.endsWith("/wood/index.html")) {
@@ -132,7 +126,6 @@ export function mountAppShell({
   const nav = document.createElement("nav");
   nav.className = "app-bottom-nav";
   nav.setAttribute("aria-label", "メインメニュー");
-
   for (const item of links) {
     const link = document.createElement("a");
     link.href = item.href;
@@ -142,7 +135,7 @@ export function mountAppShell({
     icon.setAttribute("aria-hidden", "true");
     const iconKey = item.icon || item.id;
     const iconFile = NAV_ICON_FILES[iconKey];
-    if (iconFile) { const iconUrl = new URL(iconFile, NAV_ICON_BASE); if (iconKey === "wood") iconUrl.searchParams.set("v", "20261219-3"); icon.src = iconUrl.href; }
+    if (iconFile) { const iconUrl = new URL(iconFile, NAV_ICON_BASE); if (iconKey === "wood") iconUrl.searchParams.set("v", "20261219-4"); icon.src = iconUrl.href; }
     const label = document.createElement("span");
     label.className = "app-nav-label";
     label.textContent = item.label;
@@ -150,9 +143,7 @@ export function mountAppShell({
     link.className = item.id === active ? "app-nav-link is-active" : "app-nav-link";
     if (item.id === active) link.setAttribute("aria-current", "page");
     nav.append(link);
-
   }
-
   shell.append(nav);
   root.prepend(shell);
   document.body.classList.remove("app-shell-pending");
