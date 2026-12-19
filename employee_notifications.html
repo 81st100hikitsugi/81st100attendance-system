@@ -188,8 +188,11 @@
           } catch (diagnosticError) {
             finished = true;
             clearTimeout(timeoutId);
-            console.warn("FCM登録情報の診断に失敗しました。", diagnosticError?.code || "unknown");
-            diagnostic.textContent = "登録情報の確認：診断処理でエラーが発生しました。";
+            const diagnosticCode = String(
+              diagnosticError?.code || diagnosticError?.name || "unknown"
+            ).replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60) || "unknown";
+            console.warn("FCM登録情報の診断に失敗しました。", diagnosticCode);
+            diagnostic.textContent = "登録情報の確認：診断処理でエラーが発生しました（" + diagnosticCode + "）。";
           }
         } else if (state.reason === "configuration_missing") {
           $("enablePushBtn").disabled = true;
