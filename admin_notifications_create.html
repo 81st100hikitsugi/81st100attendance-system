@@ -13,10 +13,11 @@ textarea{height:120px;resize:vertical}#statusMessage{overflow-wrap:anywhere}.but
 #sendBtn{background:#4caf50}#sendBtn:disabled{opacity:.55}
 @media(max-width:480px){.container{margin:12px auto 0;padding:15px;border-radius:9px}h2{font-size:1.25rem}}
 
+body.notification-page:is(.app-shell-pending,.app-shell-ready){padding-bottom:calc(68px + env(safe-area-inset-bottom)) !important;}
 </style>
 <meta name="robots" content="noindex,nofollow">
 </head>
-<body class="app-shell-pending">
+<body class="app-shell-pending notification-page">
 <div class="container">
 <h2>通知作成</h2>
 <p id="safetyNotice" style="padding:10px;border-radius:6px;background:#fff4d6;color:#704d00;font-size:13px;line-height:1.6;">個人宛ては対象者を選択し、全員宛ては全登録ユーザーに通知します。送信前に対象人数を確認してください。</p>
