@@ -67,6 +67,12 @@ function verifyOneSignalApiKey_() {
   }
   const code = response.getResponseCode();
   if (code === 200) return;
+
+  // Keep the provider's explanation in Cloud logs, but sanitize any echoed
+  // credentials before logging. This distinguishes an invalid/revoked key,
+  // a missing Authorization header, and other provider-side rejection causes.
+  const safeBody = sanitizeProviderDetail_(response.getContentText());
+  console.error("OneSignal auth diagnostic response:", "HTTP " + code + (safeBody ? " / " + safeBody : ""));
   if (code === 401) throw new Error("ONESIGNAL_AUTH_REJECTED_HTTP_401");
   if (code === 403) throw new Error("ONESIGNAL_AUTH_FORBIDDEN_HTTP_403");
   throw new Error("ONESIGNAL_AUTH_CHECK_HTTP_" + code);
