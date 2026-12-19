@@ -500,14 +500,52 @@ body:is(.app-shell-pending,.app-shell-ready) {
 
 
 
-/* 通知ページのみフッターの帯をコンパクトにする。アイコン寸法は共通設定を維持する。 */
-body.notification-page:has(.app-shell) > .app-bottom-nav {
-  height: calc(54px + env(safe-area-inset-bottom)) !important;
-  min-height: calc(54px + env(safe-area-inset-bottom)) !important;
-  max-height: calc(54px + env(safe-area-inset-bottom)) !important;
-  padding-top: 2px !important;
-  padding-bottom: calc(2px + env(safe-area-inset-bottom)) !important;
+
+
+/* 通知ページ：フッターのアイコンを上端に配置し、親要素による切り抜き・縮小を防ぐ。 */
+body.notification-page:has(.app-shell) > nav.app-bottom-nav {
+  position: fixed !important;
+  inset: auto 0 0 0 !important;
+  z-index: 10000 !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: calc(58px + env(safe-area-inset-bottom)) !important;
+  min-height: calc(58px + env(safe-area-inset-bottom)) !important;
+  max-height: calc(58px + env(safe-area-inset-bottom)) !important;
+  margin: 0 !important;
+  padding: 2px max(5px, calc((100% - 900px) / 2)) calc(2px + env(safe-area-inset-bottom)) !important;
+  overflow: visible !important;
+  contain: none !important;
+  transform: none !important;
+}
+body.notification-page:has(.app-shell) > nav.app-bottom-nav .app-nav-link {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 2px !important;
+  overflow: visible !important;
+}
+body.notification-page:has(.app-shell) > nav.app-bottom-nav .app-nav-icon {
+  display: block !important;
+  flex: 0 0 24px !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  object-fit: contain !important;
+  align-self: center !important;
 }
 body.notification-page:is(.app-shell-pending,.app-shell-ready) {
-  padding-bottom: calc(68px + env(safe-area-inset-bottom)) !important;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom)) !important;
 }
