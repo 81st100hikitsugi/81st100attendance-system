@@ -10,7 +10,7 @@
   body { margin:0; min-height:100vh; font-family: sans-serif; background:#f5f5f5; padding:0; }
   .container {
     width: min(450px, 100%);
-    margin: clamp(16px, 4vh, 32px) auto 28px;
+    margin: clamp(16px, 4vh, 32px) auto 0;
     background: white;
     padding: clamp(14px, 4vw, 20px);
     border-radius: 10px;
@@ -46,7 +46,7 @@
   }
   #logoutBtn { background:#e24a4a; }
   @media (max-width: 480px) {
-    .container { margin:12px auto 22px; padding:15px; border-radius:9px; }
+    .container { margin:12px auto 0; padding:15px; border-radius:9px; }
     h2 { font-size:1.25rem; }
     .button, a.button { width:100%; box-sizing:border-box; }
   }
