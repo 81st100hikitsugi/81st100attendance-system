@@ -80,7 +80,7 @@ body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-
   const $=id=>document.getElementById(id);
   let signedInUid=null;
   let fcmModule=null;
-  const fcmModulePromise = import("./shared/fcm-push.js?v=20261219-2").then((module)=>{
+  const fcmModulePromise = import("./shared/fcm-push.js?v=20261219-3").then((module)=>{
     fcmModule=module;
     return module;
   }).catch((error)=>{
