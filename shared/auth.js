@@ -1,7 +1,7 @@
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { auth, db, persistenceReady } from "./firebase.js";
-import { mountAppShell } from "./app-shell.js?v=20261219-11";
+import { mountAppShell } from "./app-shell.js?v=20261219-12";
 
 export async function getUserProfile(user) {
   if (!user) return null;
@@ -14,7 +14,34 @@ export async function getUserProfile(user) {
 
  // 認証・プロフィール取得を待たずに共通ヘッダーとナビゲーションを配置する。
  // 後からシェルが挿入されて本文全体が押し下げられるレイアウトシフトを防ぐ。
+function showAuthLoadingScreen() {
+  if (document.getElementById("auth-loading-screen")) return;
+  const screen = document.createElement("div");
+  screen.id = "auth-loading-screen";
+  screen.className = "auth-loading-screen";
+  screen.setAttribute("role", "status");
+  screen.setAttribute("aria-live", "polite");
+  const content = document.createElement("div");
+  content.className = "auth-loading-content";
+  const mark = document.createElement("div");
+  mark.className = "auth-loading-mark";
+  mark.setAttribute("aria-hidden", "true");
+  mark.textContent = "業";
+  const caption = document.createElement("p");
+  caption.className = "auth-loading-caption";
+  caption.textContent = "ログイン状態を確認しています...";
+  content.append(mark, caption);
+  screen.append(content);
+  document.body.append(screen);
+}
+function hideAuthLoadingScreen() {
+  const screen = document.getElementById("auth-loading-screen");
+  if (!screen) return;
+  screen.classList.add("is-leaving");
+  window.setTimeout(() => screen.remove(), 200);
+}
 function mountShellBeforeAuthentication() {
+  showAuthLoadingScreen();
   if (!document.body?.classList.contains("app-shell-pending")) return;
   // shared/auth.js は常にアプリの shared/ 配下にあるため、ここからアプリルートを解決する。
   // 教科ページのように階層が深いURLでも、ナビゲーション先がずれない。
@@ -69,10 +96,12 @@ export function requireUser({ loginUrl = "../index.html", onUser, onReady, onErr
         return;
       }
       if (onReady) await onReady({ user, profile });
+      hideAuthLoadingScreen();
     } catch (error) {
       console.error("ユーザー情報の取得に失敗しました:", error);
       if (onError) onError(error);
       document.body.classList.add("app-shell-ready");
+      hideAuthLoadingScreen();
     }
   });
 }
