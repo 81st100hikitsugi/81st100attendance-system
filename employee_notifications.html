@@ -63,8 +63,8 @@ body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-
   <p id="statusMessage">読み込み中...</p>
   <section id="pushSettings" aria-labelledby="pushHeading" style="margin:12px 0;padding:12px;background:#f3f7fc;border-radius:8px;">
     <strong id="pushHeading">プッシュ通知</strong>
-    <p id="pushDescription" style="font-size:13px;line-height:1.6;">この端末でプッシュ通知を受け取るには、下のボタンから通知を有効にしてください。端末の登録情報はFirebase Cloud Messaging（FCM）で管理されます。通知の許可を求める画面は、ボタンを押したときだけ表示されます。</p>
-    <button id="enablePushBtn" type="button" disabled style="width:100%;padding:10px;border:0;border-radius:6px;background:#2878c8;color:white;font:inherit;">この端末で通知を有効にする</button>
+    <p id="pushDescription" style="font-size:13px;line-height:1.6;">初回のみ、下のボタンを押して通知を許可してください。許可後は、この端末を自動で登録し、次回からは操作不要です。</p>
+    <button id="enablePushBtn" type="button" disabled style="width:100%;padding:10px;border:0;border-radius:6px;background:#2878c8;color:white;font:inherit;">プッシュ通知を有効にする</button>
     <p id="pushStatus" role="status" style="font-size:13px;margin-bottom:0;"></p>
   </section>
 
@@ -72,7 +72,7 @@ body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-
 </div>
 
 <script type="module">
-  import {collection,query,where,orderBy,getDocs,getDocsFromCache,doc,getDoc} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+  import {collection,query,where,getDocs,getDocsFromCache} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
   import {db,persistenceReady} from "./shared/firebase.js";
   import {requireUser} from "./shared/auth.js";
   import {mountAppShell} from "./shared/app-shell.js?v=20261120-10";
@@ -80,7 +80,7 @@ body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-
   const $=id=>document.getElementById(id);
   let signedInUid=null;
   let fcmModule=null;
-  const fcmModulePromise = import("./shared/fcm-push.js?v=20261219-2").then((module)=>{
+  const fcmModulePromise = import("./shared/fcm-push.js?v=20261219-3").then((module)=>{
     fcmModule=module;
     return module;
   }).catch((error)=>{
@@ -96,7 +96,7 @@ body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-
       if(!fcmModule){$("pushStatus").textContent="プッシュ通知の設定にはインターネット接続が必要です。通知一覧は引き続き利用できます。";return;}
       const result=await fcmModule.enableFcmForUser(signedInUid);
       enabled=result.enabled===true;
-      if(result.enabled){$("pushStatus").textContent="この端末のプッシュ通知を有効にしました。";button.textContent="通知は有効です";}
+      if(result.enabled){$("pushStatus").textContent="この端末のプッシュ通知を有効にしました。次回から設定操作は不要です。";button.textContent="通知は有効です";}
       else{$("pushStatus").textContent="通知が許可されませんでした。ブラウザの通知設定も確認してください。";}
     }catch(error){
       console.warn("Push opt-in failed:",error);
@@ -164,47 +164,16 @@ body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-
           $("enablePushBtn").disabled = true;
           $("pushStatus").textContent = "この端末のFCM登録情報をFirestoreに保存しました。";
 
-          const diagnostic = document.createElement("small");
-          diagnostic.id = "fcmRegistrationDiagnostic";
-          diagnostic.style.cssText = "display:block;margin-top:8px;line-height:1.6;";
-          diagnostic.textContent = "登録情報の確認：Firestoreを確認しています...";
-          $("pushStatus").append(diagnostic);
 
-          let finished = false;
-          const timeoutId = setTimeout(() => {
-            if (!finished) {
-              diagnostic.textContent = "登録情報の確認：読み取りに時間がかかっています。Firestoreへの読み取り応答を確認中です。";
-            }
-          }, 8000);
-
-          try {
-            if (typeof module.inspectFcmRegistration !== "function") {
-              throw new Error("FCM_DIAGNOSTIC_EXPORT_MISSING");
-            }
-            const check = await module.inspectFcmRegistration(user.uid);
-            finished = true;
-            clearTimeout(timeoutId);
-            if (check.ok) {
-              diagnostic.textContent = check.count > 0
-                ? "登録情報の確認：Firestoreに端末登録 " + check.count + " 件があります。"
-                : "登録情報の確認：Firestoreに端末登録が見つかりません。";
-            } else {
-              diagnostic.textContent = "登録情報の確認：読み取りに失敗しました（" + check.reason + "）。";
-            }
-          } catch (diagnosticError) {
-            finished = true;
-            clearTimeout(timeoutId);
-            const diagnosticCode = String(
-              diagnosticError?.code || diagnosticError?.name || "unknown"
-            ).replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60) || "unknown";
-            console.warn("FCM登録情報の診断に失敗しました。", diagnosticCode);
-            diagnostic.textContent = "登録情報の確認：診断処理でエラーが発生しました（" + diagnosticCode + "）。";
-          }
         } else if (state.reason === "configuration_missing") {
           $("enablePushBtn").disabled = true;
           $("pushStatus").textContent = "プッシュ通知の初期設定中です。通常の通知一覧は引き続き利用できます。";
+        } else if ("Notification" in window && Notification.permission === "denied") {
+          $("enablePushBtn").disabled = true;
+          $("pushStatus").textContent = "このブラウザでは通知がブロックされています。端末またはブラウザの設定から、このアプリの通知を許可してください。";
         } else {
           $("enablePushBtn").disabled = false;
+          $("pushStatus").textContent = "初回設定が必要です。「プッシュ通知を有効にする」を押して許可してください。";
         }
       }).catch((error)=>{
         console.warn("FCM端末登録の確認に失敗しました。",error);

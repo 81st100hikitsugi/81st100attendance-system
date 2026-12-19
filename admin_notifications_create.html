@@ -28,7 +28,6 @@ body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-
 <label>対象</label><select id="targetSelect"><option value="">選択してください</option></select>
 <p id="recipientInfo" style="font-size:13px;color:#555;"></p>
 <button class="button" id="sendBtn" type="button" disabled>通知を登録する</button>
-<button class="button" id="transportTestBtn" type="button" disabled style="background:#666;">通信テスト（通知は送信しません）</button>
 </div>
 <script type="module">
 import {collection,getDocs,doc,onSnapshot,serverTimestamp,writeBatch} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
@@ -36,7 +35,7 @@ import {db} from "./shared/firebase.js";
 import {requireAdmin} from "./shared/auth.js";
 import {mountAppShell} from "./shared/app-shell.js?v=20261120-10";
 import {submitPushViaAppsScript} from "./shared/push-bridge.js";
-const $=id=>document.getElementById(id),send=$("sendBtn"),transportTest=$("transportTestBtn");
+const $=id=>document.getElementById(id),send=$("sendBtn");
 const PUSH_SENDER_URL="https://script.google.com/macros/s/AKfycbxxDZdOj68QrrUAfpCopPVrQ0nTt_qSqq11E9ijjArmQv0iBr6G151OSWI6vDR7WdnuhQ/exec";
 // Recipient scopes are released. The server-side PUSH_ALL_RECIPIENTS_ENABLED
 // property must also be true before non-self recipients can receive push.
@@ -66,41 +65,8 @@ requireAdmin({loginUrl:"./index.html",deniedUrl:"./home.html",
   mountAppShell({active:"attendance",profile,homeHref:"./home.html",logoutUrl:"./index.html",links:[
    {id:"home",label:"ホーム",href:"./home.html"},{id:"attendance",label:"出勤",href:"./employee_home.html"},
    {id:"learning",label:"学習",href:"./learning/index.html"},{id:"wood",label:"木材",href:"./wood/index.html"}]});
-  try{await loadStudents();send.disabled=true;transportTest.disabled=false;}catch(error){console.error(error);$("statusMessage").textContent="ユーザー一覧を読み込めませんでした。";}
+  try{await loadStudents();send.disabled=true;}catch(error){console.error(error);$("statusMessage").textContent="ユーザー一覧を読み込めませんでした。";}
  },onError:error=>{$("statusMessage").textContent=error.message||"管理者権限を確認できませんでした。";}});
-
-transportTest.addEventListener("click",async()=>{
- transportTest.disabled=true;
- $("statusMessage").textContent="FCM認証設定の確認を準備しています...";
- let diagnosticWindow=null,form=null;
- const frameName="push_auth_probe_"+crypto.randomUUID().replace(/-/g,"");
- try{
-  // Open the destination synchronously inside the user gesture. iOS Safari
-  // may block a new window if it is opened only after the async token lookup.
-  diagnosticWindow=window.open("about:blank",frameName);
-  if(!diagnosticWindow)throw new Error("別タブがブロックされました。Safariのポップアップ設定を確認してください。");
-  diagnosticWindow.document.title="FCM認証確認";
-  diagnosticWindow.document.body.textContent="FCM認証設定を確認しています...";
-  if(!currentUser)throw new Error("ログイン状態を確認できません。");
-  const idToken=await currentUser.getIdToken();
-  if(!idToken)throw new Error("認証トークンを取得できません。");
-  form=document.createElement("form");
-  form.method="POST";form.action=PUSH_SENDER_URL;form.target=frameName;
-  form.enctype="application/x-www-form-urlencoded";
-  const field=document.createElement("input");field.type="hidden";field.name="payload";
-  // Read-only diagnostic: verifies Firebase admin identity and Apps Script OAuth-token
-  // availability for FCM. It does not create or send notifications or change Firestore.
-  field.value=JSON.stringify({diagnostic:"auth-only",idToken});
-  form.append(field);document.body.append(form);
-  form.submit();form.remove();form=null;
-  $("statusMessage").textContent="FCM認証設定の確認リクエストを別タブへ送信しました。別タブにApps Scriptの応答が表示されます。通知は作成・送信していません。PCでApps Scriptの「実行数」も確認してください。";
- }catch(error){
-  if(form)form.remove();
-  if(diagnosticWindow&&!diagnosticWindow.closed)diagnosticWindow.close();
-  console.error("Push auth diagnostic failed:",error);
-  $("statusMessage").textContent="認証確認を開始できませんでした（"+String(error&&error.message||"エラー")+"）。通知は送信していません。";
- }finally{transportTest.disabled=false;}
-});
 
 send.addEventListener("click",async()=>{
  const title=$("titleInput").value.trim(),message=$("messageInput").value.trim(),target=$("targetSelect").value;
@@ -137,7 +103,7 @@ send.addEventListener("click",async()=>{
     done=true;unsubs.forEach(fn=>fn());
     const result=values[0];
     const detail=result.detail?(" / 詳細: "+result.detail):"";
-    $("statusMessage").textContent="診断結果: "+result.status+" / "+(result.code||"コードなし")+detail+
+    $("statusMessage").textContent="送信結果: "+result.status+" / "+(result.code||"コードなし")+detail+
       (result.status==="accepted"?"。FCM受付済みです。端末への到達は別途確認が必要です。":"。この結果をもとに次の修正箇所を特定できます。");
    }};
   refs.forEach((ref,i)=>unsubs.push(onSnapshot(ref,snap=>{if(snap.exists()){const d=snap.data();states.set(items[i].uid,{status:d.pushStatus||"queued",code:d.pushCode||"",detail:d.pushDetail||""});finish();}})));
