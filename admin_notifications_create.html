@@ -18,7 +18,7 @@ textarea{height:120px;resize:vertical}#statusMessage{overflow-wrap:anywhere}.but
 <body class="app-shell-pending">
 <div class="container">
 <h2>通知作成</h2>
-<p id="safetyNotice" style="padding:10px;border-radius:6px;background:#fff4d6;color:#704d00;font-size:13px;line-height:1.6;">全員・個人を対象に通知を作成できます。入力内容を確認してから「通知を登録する」を押してください。押すと対象者全員のアプリ内通知とプッシュ通知が実行されます。</p>
+<p id="safetyNotice" style="padding:10px;border-radius:6px;background:#fff4d6;color:#704d00;font-size:13px;line-height:1.6;">診断用の一時設定です。管理者本人宛てのテスト通知1件だけを送信できます。他の利用者・全員宛ては選択できません。</p>
 <p id="statusMessage">生徒一覧を読み込み中...</p>
 <label>タイトル</label><input type="text" id="titleInput" maxlength="80" placeholder="例：遅刻について">
 <label>本文</label><textarea id="messageInput" maxlength="500" placeholder="通知内容を入力してください"></textarea>
@@ -36,19 +36,19 @@ import {submitPushViaAppsScript} from "./shared/push-bridge.js";
 const $=id=>document.getElementById(id),send=$("sendBtn"),transportTest=$("transportTestBtn");
 const PUSH_SENDER_URL="https://script.google.com/macros/s/AKfycbxxDZdOj68QrrUAfpCopPVrQ0nTt_qSqq11E9ijjArmQv0iBr6G151OSWI6vDR7WdnuhQ/exec";
 // Hard client-side lock: all-recipient delivery cannot be started until a separately reviewed release.
-const ALL_RECIPIENTS_ARMED=true;
-const PUSH_SELF_TEST_ONLY=false;
+const ALL_RECIPIENTS_ARMED=false;
+const PUSH_SELF_TEST_ONLY=true;
 let currentUser=null,students=[];
 function updateTargetInfo(){
  const target=$("targetSelect").value;
- if(target==="__all__"){$("recipientInfo").textContent="対象人数："+students.length+"人。"+(ALL_RECIPIENTS_ARMED?"全員宛ての準備が有効です。":"全体配信は現在ロック中です。");send.disabled=!ALL_RECIPIENTS_ARMED;}
+ if(target==="__all__"){$("recipientInfo").textContent="全員宛ては診断中のため利用できません。";send.disabled=true;}
  else{$("recipientInfo").textContent=target?"対象："+(students.find(x=>x.uid===target)?.name||"選択したユーザー"):"";send.disabled=!target;}
 }
 async function loadStudents(){
  const snap=await getDocs(collection(db,"students"));
  students=snap.docs.map(d=>({uid:d.id,name:d.data().name||d.id}));
  const select=$("targetSelect");
- select.replaceChildren(new Option("選択してください",""),new Option("全員（"+students.length+"人）","__all__"));
+ select.replaceChildren(new Option("選択してください",""));
  const visible=PUSH_SELF_TEST_ONLY?students.filter(x=>x.uid===currentUser?.uid):students;
  visible.sort((a,b)=>a.name.localeCompare(b.name,"ja")).forEach(x=>select.add(new Option(x.name,x.uid)));
  $("statusMessage").textContent="送信先を選択してください。";
@@ -97,13 +97,13 @@ transportTest.addEventListener("click",async()=>{
 
 send.addEventListener("click",async()=>{
  const title=$("titleInput").value.trim(),message=$("messageInput").value.trim(),target=$("targetSelect").value;
- if(target==="__all__"&&!ALL_RECIPIENTS_ARMED){$("statusMessage").textContent="全体配信はまだロックされています。通知の登録も行っていません。";return;}
+ if(target==="__all__"||target!==currentUser?.uid){$("statusMessage").textContent="診断中は管理者本人宛てのテスト1件のみ送信できます。通知は登録していません。";return;}
  if(!title||!message||!target||!currentUser){$("statusMessage").textContent="タイトル・本文・対象を確認してください。";return;}
  if(title.length>80||message.length>500){$("statusMessage").textContent="タイトルは80文字以内、本文は500文字以内です。";return;}
- if(PUSH_SELF_TEST_ONLY&&target!=="__all__"&&target!==currentUser.uid){$("statusMessage").textContent="個人宛ては管理者本人のみ選択できます。";return;}
- const recipients=target==="__all__"?students.map(x=>x.uid):[target];
+ if(PUSH_SELF_TEST_ONLY&&target!==currentUser.uid){$("statusMessage").textContent="診断中は管理者本人宛てのみ選択できます。";return;}
+ const recipients=[currentUser.uid];
  if(!recipients.length||recipients.length>100){$("statusMessage").textContent="対象人数が送信上限を超えています。";return;}
- if(target==="__all__"&&!window.confirm("全員"+recipients.length+"人が対象です。通知一覧に登録し、プッシュ送信を依頼します。続行しますか？"))return;
+ if(!window.confirm("管理者本人だけにテスト通知を1件登録し、プッシュ送信を依頼します。実際に端末へ通知が届く可能性があります。続行しますか？"))return;
  send.disabled=true;$("statusMessage").textContent="通知を登録しています...";
  let stage="Firestoreへの通知登録";
  let notificationRegistered=false;
@@ -123,20 +123,15 @@ send.addEventListener("click",async()=>{
   let done=false,unsubs=[];
   const states=new Map();
   const finish=()=>{if(done)return;const values=[...states.values()];if(values.length!==items.length)return;
-   if(values.every(x=>["accepted","no_device","failed","unknown","disabled"].includes(x))){
+   const terminal=["accepted","no_device","failed","unknown","disabled"];
+   if(values.every(x=>terminal.includes(x.status))){
     done=true;unsubs.forEach(fn=>fn());
-    const accepted=values.filter(x=>x==="accepted").length,noDevice=values.filter(x=>x==="no_device").length,disabled=values.filter(x=>x==="disabled").length;
-    if(accepted===values.length){
-     $("statusMessage").textContent="通知一覧に登録済み。OneSignalが一括送信要求を受け付けました（対象通知"+values.length+"件）。端末への到達は未確認です。";
-    }else if(disabled===values.length){
-     $("statusMessage").textContent="通知一覧に登録済み。プッシュ送信は停止中のため、端末への送信は行っていません（対象通知"+values.length+"件）。";
-    }else if(noDevice===values.length){
-     $("statusMessage").textContent="通知一覧に登録済みですが、OneSignalで受信可能な端末は見つかりませんでした。";
-    }else{
-     $("statusMessage").textContent="通知一覧に登録済み。プッシュ結果に混在があります（受付 "+accepted+"／端末なし "+noDevice+"／停止 "+disabled+"／その他 "+(values.length-accepted-noDevice-disabled)+"）。";
-    }
+    const result=values[0];
+    const detail=result.detail?(" / 詳細: "+result.detail):"";
+    $("statusMessage").textContent="診断結果: "+result.status+" / "+(result.code||"コードなし")+detail+
+      (result.status==="accepted"?"。OneSignal受付済みです。端末への到達は別途確認が必要です。":"。この結果をもとに次の修正箇所を特定できます。");
    }};
-  refs.forEach((ref,i)=>unsubs.push(onSnapshot(ref,snap=>{if(snap.exists()){states.set(items[i].uid,snap.data().pushStatus||"queued");finish();}})));
+  refs.forEach((ref,i)=>unsubs.push(onSnapshot(ref,snap=>{if(snap.exists()){const d=snap.data();states.set(items[i].uid,{status:d.pushStatus||"queued",code:d.pushCode||"",detail:d.pushDetail||""});finish();}})));
   stage="Firebase認証トークンの取得";
   const idToken=await currentUser.getIdToken();
   stage="Apps Scriptへの送信依頼";
