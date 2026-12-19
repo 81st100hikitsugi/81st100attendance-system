@@ -158,7 +158,7 @@ function sendForVerifiedAdmin_(request) {
     } catch (_) { throw new Error("PROVIDER_RESULT_UNKNOWN"); }
     const code = response.getResponseCode();
     if (code >= 500) throw new Error("PROVIDER_RESULT_UNKNOWN");
-    if (code < 200 || code >= 300) throw new Error("PUSH_PROVIDER_REJECTED");
+    if (code < 200 || code >= 300) throw new Error("PUSH_PROVIDER_REJECTED_HTTP_" + code);
     let data;
     try { data = JSON.parse(response.getContentText()); } catch (_) { throw new Error("PROVIDER_RESULT_UNKNOWN"); }
     if (!data || typeof data !== "object" || Array.isArray(data) || typeof data.id !== "string") {
