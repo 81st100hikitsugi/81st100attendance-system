@@ -1,5 +1,5 @@
 import { getMessaging, getToken, isSupported } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging.js";
-import { collection, deleteDoc, doc, getDocs, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { deleteDoc, doc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { app, db } from "./firebase.js";
 import { FCM_VAPID_PUBLIC_KEY } from "./fcm-config.js";
 
@@ -116,24 +116,3 @@ export async function removeFcmTokenForUser(uid) {
   }
 }
 
-
-// Read-only diagnostic: report only whether this user's token documents exist.
-// Never return or log the FCM registration token itself.
-export async function inspectFcmRegistration(uid) {
-  if (!uid) return { ok: false, reason: "login_required" };
-  try {
-    const snapshot = await getDocs(collection(db, "students", uid, "pushTokens"));
-    const latest = snapshot.docs
-      .map((entry) => entry.data()?.updatedAt)
-      .filter((value) => value && typeof value.toMillis === "function")
-      .sort((a, b) => b.toMillis() - a.toMillis())[0] || null;
-    return {
-      ok: true,
-      count: snapshot.size,
-      latestUpdatedAt: latest ? latest.toMillis() : null
-    };
-  } catch (error) {
-    console.warn("FCM登録情報の読み取り診断に失敗しました。", error?.code || "unknown");
-    return { ok: false, reason: error?.code || "read_failed" };
-  }
-}
