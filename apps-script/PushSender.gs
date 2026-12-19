@@ -47,6 +47,15 @@ function verifyAdminForDiagnostic_(request) {
   if (!profile || profile.isAdmin !== true) throw new Error("ADMIN_REQUIRED");
 }
 
+// Run once from the Apps Script editor as the deployment owner to grant
+// the firebase.messaging OAuth scope. This function never sends a notification.
+function authorizeFcmSender() {
+  requiredProperty_(PropertiesService.getScriptProperties(), "FIREBASE_PROJECT_ID");
+  const accessToken = ScriptApp.getOAuthToken();
+  if (!accessToken) throw new Error("FCM_OAUTH_TOKEN_UNAVAILABLE");
+  console.log("FCM OAuth authorization available. No notification was sent.");
+}
+
 function verifyFcmAuth_() {
   const props = PropertiesService.getScriptProperties();
   requiredProperty_(props, "FIREBASE_PROJECT_ID");
