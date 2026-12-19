@@ -92,6 +92,7 @@ export function requireUser({ loginUrl = "../index.html", onUser, onReady, onErr
         if (onError) {
           onError(new Error("ユーザー情報が登録されていません。"));
           document.body.classList.add("app-shell-ready");
+          hideAuthLoadingScreen();
         } else window.location.replace(loginUrl);
         return;
       }
