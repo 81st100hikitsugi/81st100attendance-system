@@ -246,9 +246,11 @@ function firestoreDocumentUrl_(projectId, path) {
     "/databases/(default)/documents/" + path.split("/").map(encodeURIComponent).join("/");
 }
 function requiredProperty_(props, name) {
-  const value = props.getProperty(name);
+  const rawValue = props.getProperty(name);
+  const value = String(rawValue || "").trim();
   if (!value) throw new Error("CONFIG_MISSING_" + name);
-  return value;
+  // Accept a copied value with or without the OneSignal header prefix.
+  return name === "ONESIGNAL_REST_API_KEY" ? value.replace(/^Key\s+/i, "") : value;
 }
 function sha256_(value) {
   return Utilities.base64EncodeWebSafe(
