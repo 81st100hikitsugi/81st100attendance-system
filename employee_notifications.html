@@ -77,7 +77,7 @@
   const $=id=>document.getElementById(id);
   let signedInUid=null;
   let fcmModule=null;
-  const fcmModulePromise = import("./shared/fcm-push.js").then((module)=>{
+  const fcmModulePromise = import("./shared/fcm-push.js?v=20261219-2").then((module)=>{
     fcmModule=module;
     return module;
   }).catch((error)=>{
@@ -175,6 +175,9 @@
           }, 8000);
 
           try {
+            if (typeof module.inspectFcmRegistration !== "function") {
+              throw new Error("FCM_DIAGNOSTIC_EXPORT_MISSING");
+            }
             const check = await module.inspectFcmRegistration(user.uid);
             finished = true;
             clearTimeout(timeoutId);
