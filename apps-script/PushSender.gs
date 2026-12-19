@@ -244,9 +244,10 @@ function sendFcmMessage_(projectId, accessToken, token, title, message, appUrl) 
   const payload = {
     message: {
       token,
-      notification: { title, body: message },
+      // Send data-only so the dedicated service worker explicitly displays it.
+      // This avoids relying on FCM's automatic notification display path on iOS PWAs.
       data: { title, body: message, url: appUrl },
-      webpush: { headers: { Urgency: "high" }, fcmOptions: { link: appUrl } }
+      webpush: { headers: { Urgency: "high" } }
     }
   };
   let response;
