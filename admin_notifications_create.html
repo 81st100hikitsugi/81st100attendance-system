@@ -3,18 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="./shared/app-shell.css?v=20261120-11">
+<link rel="stylesheet" href="./shared/app-shell.css?v=20261219-1">
 <title>通知作成 - 管理者</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:sans-serif;background:#f5f5f5;padding:12px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:sans-serif;background:#f5f5f5;padding:0}
 .container{width:min(500px,100%);margin:clamp(16px,4vh,32px) auto 28px;background:#fff;padding:clamp(14px,4vw,20px);border-radius:10px;box-shadow:0 2px 6px #0000001a}
 h2{text-align:center}label{display:block;margin-top:10px}input,textarea,select{display:block;width:100%;min-width:0;padding:8px;margin-top:5px;border-radius:6px;border:1px solid #ccc;font:inherit}
 textarea{height:120px;resize:vertical}#statusMessage{overflow-wrap:anywhere}.button{display:block;padding:12px;margin:10px 0;background:#4a90e2;color:white;border:0;border-radius:6px;text-align:center;width:100%;font:inherit}
 #sendBtn{background:#4caf50}#sendBtn:disabled{opacity:.55}
-@media(max-width:480px){body{padding:10px}.container{margin:12px auto 22px;padding:15px;border-radius:9px}h2{font-size:1.25rem}}
+@media(max-width:480px){.container{margin:12px auto 22px;padding:15px;border-radius:9px}h2{font-size:1.25rem}}
 
-/* Keep the shared bottom navigation spacing even when this page sets body padding. */
-body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-area-inset-bottom)) !important;}
 </style>
 <meta name="robots" content="noindex,nofollow">
 </head>
@@ -33,7 +31,7 @@ body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-
 import {collection,getDocs,doc,onSnapshot,serverTimestamp,writeBatch} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import {db} from "./shared/firebase.js";
 import {requireAdmin} from "./shared/auth.js";
-import {mountAppShell} from "./shared/app-shell.js?v=20261120-10";
+import {mountAppShell} from "./shared/app-shell.js?v=20261219-1";
 import {submitPushViaAppsScript} from "./shared/push-bridge.js";
 const $=id=>document.getElementById(id),send=$("sendBtn");
 const PUSH_SENDER_URL="https://script.google.com/macros/s/AKfycbxxDZdOj68QrrUAfpCopPVrQ0nTt_qSqq11E9ijjArmQv0iBr6G151OSWI6vDR7WdnuhQ/exec";
