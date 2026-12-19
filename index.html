@@ -40,13 +40,20 @@
   #errorMessage { color:red; margin-top:10px; }
   #loginPanel[hidden] { display:none; }
   #authStatus { color:#667085; margin-top:10px; }
+  .auth-loading-screen { position:fixed; z-index:20000; inset:0; display:grid; place-items:center; background:#f3f5f8; }
+  .auth-loading-content { display:grid; justify-items:center; gap:16px; }
+  .auth-loading-mark { display:grid; place-items:center; width:76px; height:76px; border-radius:20px; background:#2878c8; color:#fff; font:800 36px/1 system-ui,sans-serif; box-shadow:0 8px 24px rgba(40,120,200,.22); animation:auth-icon-breathe 1.5s ease-in-out infinite; }
+  .auth-loading-caption { margin:0; color:#667085; font-size:.9rem; letter-spacing:.04em; }
+  @keyframes auth-icon-breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.045); } }
+  @media (prefers-reduced-motion:reduce) { .auth-loading-mark { animation:none; } }
 </style>
 <meta name="robots" content="noindex, nofollow">
   <link rel="stylesheet" href="./shared/design-system.css?v=20261120-1">
 </head>
 
 <body>
-<p id="authStatus" role="status">ログイン状態を確認しています...</p>
+<div class="auth-loading-screen" id="authLoadingScreen" role="status" aria-live="polite"><div class="auth-loading-content"><div class="auth-loading-mark" aria-hidden="true">業</div><p class="auth-loading-caption">ログイン状態を確認しています...</p></div></div>
+<p id="authStatus" role="status" hidden>ログイン状態を確認しています...</p>
 <div class="container" id="loginPanel" hidden>
   <h2>ログイン</h2>
 
@@ -81,6 +88,7 @@
       return;
     }
     // 未ログインと確定した場合にだけログインフォームを表示する。
+    document.getElementById("authLoadingScreen")?.remove();
     authStatus.hidden = true;
     loginPanel.hidden = false;
   });
