@@ -498,3 +498,16 @@ body:is(.app-shell-pending,.app-shell-ready) {
 
 
 
+
+
+/* 通知ページのみフッターの帯をコンパクトにする。アイコン寸法は共通設定を維持する。 */
+body.notification-page:has(.app-shell) > .app-bottom-nav {
+  height: calc(54px + env(safe-area-inset-bottom)) !important;
+  min-height: calc(54px + env(safe-area-inset-bottom)) !important;
+  max-height: calc(54px + env(safe-area-inset-bottom)) !important;
+  padding-top: 2px !important;
+  padding-bottom: calc(2px + env(safe-area-inset-bottom)) !important;
+}
+body.notification-page:is(.app-shell-pending,.app-shell-ready) {
+  padding-bottom: calc(68px + env(safe-area-inset-bottom)) !important;
+}
