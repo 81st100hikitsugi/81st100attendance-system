@@ -30,13 +30,30 @@ async function getCurrentRegistrationToken() {
   }
   if (!(await isSupported())) throw new Error("FCM_BROWSER_UNSUPPORTED");
 
-  // Reuse the root PWA worker to avoid competing registrations/scopes.
-  const workerUrl = new URL("../service-worker.js", import.meta.url);
-  const scopeUrl = new URL("../", import.meta.url);
+  // Keep push handling in a dedicated worker so the existing offline/cache worker
+  // is not made dependent on downloading the FCM SDK during its startup.
+  const workerUrl = new URL("../push/fcm/firebase-messaging-sw.js", import.meta.url);
+  const scopeUrl = new URL("../push/fcm/", import.meta.url);
   const registration = await navigator.serviceWorker.register(workerUrl.href, {
     scope: scopeUrl.pathname
   });
-  await navigator.serviceWorker.ready;
+  const candidate = registration.installing || registration.waiting;
+  if (candidate && registration.active?.state !== "activated") {
+    await new Promise((resolve, reject) => {
+      const onStateChange = () => {
+        if (candidate.state === "activated") {
+          candidate.removeEventListener("statechange", onStateChange);
+          resolve();
+        } else if (candidate.state === "redundant") {
+          candidate.removeEventListener("statechange", onStateChange);
+          reject(new Error("FCM_SERVICE_WORKER_INSTALL_FAILED"));
+        }
+      };
+      candidate.addEventListener("statechange", onStateChange);
+      onStateChange();
+    });
+  }
+  if (!registration.active) throw new Error("FCM_SERVICE_WORKER_NOT_ACTIVE");
 
   const messaging = getMessaging(app);
   const token = await getToken(messaging, {
