@@ -31,6 +31,15 @@ const NAV_ICON_FILES = {
 };
 const NAV_ICON_BASE = new URL("../assets/icons/", import.meta.url);
 
+function ensureCurrentShellStyles() {
+  if (document.getElementById("app-shell-current-styles")) return;
+  const link = document.createElement("link");
+  link.id = "app-shell-current-styles";
+  link.rel = "stylesheet";
+  link.href = new URL("./app-shell.css?v=20261219-6", import.meta.url).href;
+  document.head.append(link);
+}
+
 function createBottomNav(links, active) {
   const nav = document.createElement("nav");
   nav.className = "app-bottom-nav";
@@ -68,11 +77,13 @@ export function mountAppShell({
   homeHref = "../home.html",
   logoutUrl = "../index.html"
 } = {}) {
+  ensureCurrentShellStyles();
   const existingShell = root.querySelector(".app-shell");
   if (existingShell) {
     // 既存フッターを再利用せず、取り外して新しい共通ナビゲーションを組み立てる。
     existingShell.querySelector(".app-bottom-nav")?.remove();
-    existingShell.append(createBottomNav(links, active));
+    document.querySelectorAll("body > .app-bottom-nav").forEach((nav) => nav.remove());
+    document.body.append(createBottomNav(links, active));
     document.body.classList.remove("app-shell-pending");
     document.body.classList.add("app-shell-ready");
     return existingShell;
@@ -113,8 +124,8 @@ export function mountAppShell({
   }
   shell.append(header);
 
-  shell.append(createBottomNav(links, active));
   root.prepend(shell);
+  document.body.append(createBottomNav(links, active));
   document.body.classList.remove("app-shell-pending");
   document.body.classList.add("app-shell-ready");
   return shell;
