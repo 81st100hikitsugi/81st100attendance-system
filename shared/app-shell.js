@@ -31,6 +31,35 @@ const NAV_ICON_FILES = {
 };
 const NAV_ICON_BASE = new URL("../assets/icons/", import.meta.url);
 
+function createBottomNav(links, active) {
+  const nav = document.createElement("nav");
+  nav.className = "app-bottom-nav";
+  nav.setAttribute("aria-label", "メインメニュー");
+  for (const item of links) {
+    const link = document.createElement("a");
+    link.href = item.href;
+    const icon = document.createElement("img");
+    icon.className = "app-nav-icon";
+    icon.alt = "";
+    icon.setAttribute("aria-hidden", "true");
+    const iconKey = item.icon || item.id;
+    const iconFile = NAV_ICON_FILES[iconKey];
+    if (iconFile) {
+      const iconUrl = new URL(iconFile, NAV_ICON_BASE);
+      if (iconKey === "wood") iconUrl.searchParams.set("v", "20261219-5");
+      icon.src = iconUrl.href;
+    }
+    const label = document.createElement("span");
+    label.className = "app-nav-label";
+    label.textContent = item.label;
+    link.append(icon, label);
+    link.className = item.id === active ? "app-nav-link is-active" : "app-nav-link";
+    if (item.id === active) link.setAttribute("aria-current", "page");
+    nav.append(link);
+  }
+  return nav;
+}
+
 export function mountAppShell({
   active = "",
   profile = {},
@@ -41,48 +70,9 @@ export function mountAppShell({
 } = {}) {
   const existingShell = root.querySelector(".app-shell");
   if (existingShell) {
-    const nav = existingShell.querySelector(".app-bottom-nav");
-    if (nav) {
-      links.forEach((item, index) => {
-        let link = nav.querySelectorAll(".app-nav-link")[index];
-        if (!link) {
-          link = document.createElement("a");
-          link.className = "app-nav-link";
-          nav.append(link);
-        }
-        link.href = item.href;
-        link.classList.toggle("is-active", item.id === active);
-        if (item.id === active) link.setAttribute("aria-current", "page");
-        else link.removeAttribute("aria-current");
-
-        let icon = link.querySelector(".app-nav-icon");
-        if (!icon) {
-          icon = document.createElement("img");
-          icon.className = "app-nav-icon";
-          icon.alt = "";
-          icon.setAttribute("aria-hidden", "true");
-          link.prepend(icon);
-        }
-        const iconKey = item.icon || item.id;
-        const iconFile = NAV_ICON_FILES[iconKey];
-        if (iconFile) {
-          const iconUrl = new URL(iconFile, NAV_ICON_BASE);
-          if (iconKey === "wood") iconUrl.searchParams.set("v", "20261219-4");
-          icon.src = iconUrl.href;
-        }
-        let label = link.querySelector(".app-nav-label");
-        if (!label) {
-          label = document.createElement("span");
-          label.className = "app-nav-label";
-          link.append(label);
-        }
-        label.textContent = item.label;
-
-      });
-      nav.querySelectorAll(".app-nav-link").forEach((link, index) => {
-        if (index >= links.length) link.remove();
-      });
-    }
+    // 既存フッターを再利用せず、取り外して新しい共通ナビゲーションを組み立てる。
+    existingShell.querySelector(".app-bottom-nav")?.remove();
+    existingShell.append(createBottomNav(links, active));
     document.body.classList.remove("app-shell-pending");
     document.body.classList.add("app-shell-ready");
     return existingShell;
@@ -123,28 +113,7 @@ export function mountAppShell({
   }
   shell.append(header);
 
-  const nav = document.createElement("nav");
-  nav.className = "app-bottom-nav";
-  nav.setAttribute("aria-label", "メインメニュー");
-  for (const item of links) {
-    const link = document.createElement("a");
-    link.href = item.href;
-    const icon = document.createElement("img");
-    icon.className = "app-nav-icon";
-    icon.alt = "";
-    icon.setAttribute("aria-hidden", "true");
-    const iconKey = item.icon || item.id;
-    const iconFile = NAV_ICON_FILES[iconKey];
-    if (iconFile) { const iconUrl = new URL(iconFile, NAV_ICON_BASE); if (iconKey === "wood") iconUrl.searchParams.set("v", "20261219-4"); icon.src = iconUrl.href; }
-    const label = document.createElement("span");
-    label.className = "app-nav-label";
-    label.textContent = item.label;
-    link.append(icon, label);
-    link.className = item.id === active ? "app-nav-link is-active" : "app-nav-link";
-    if (item.id === active) link.setAttribute("aria-current", "page");
-    nav.append(link);
-  }
-  shell.append(nav);
+  shell.append(createBottomNav(links, active));
   root.prepend(shell);
   document.body.classList.remove("app-shell-pending");
   document.body.classList.add("app-shell-ready");
