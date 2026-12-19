@@ -66,32 +66,34 @@ requireAdmin({loginUrl:"./index.html",deniedUrl:"./home.html",
 
 transportTest.addEventListener("click",async()=>{
  transportTest.disabled=true;
- $("statusMessage").textContent="認証確認テストを実行しています...";
- let iframe=null,form=null;
+ $("statusMessage").textContent="認証確認テストを準備しています...";
+ let diagnosticWindow=null,form=null;
+ const frameName="push_auth_probe_"+crypto.randomUUID().replace(/-/g,"");
  try{
+  // Open the destination synchronously inside the user gesture. iOS Safari
+  // may block a new window if it is opened only after the async token lookup.
+  diagnosticWindow=window.open("about:blank",frameName);
+  if(!diagnosticWindow)throw new Error("別タブがブロックされました。Safariのポップアップ設定を確認してください。");
+  diagnosticWindow.document.title="OneSignal認証確認";
+  diagnosticWindow.document.body.textContent="認証確認リクエストを送信しています...";
   if(!currentUser)throw new Error("ログイン状態を確認できません。");
   const idToken=await currentUser.getIdToken();
   if(!idToken)throw new Error("認証トークンを取得できません。");
-  const frameName="push_auth_probe_"+crypto.randomUUID().replace(/-/g,"");
-  iframe=document.createElement("iframe");
-  iframe.name=frameName;iframe.title="認証確認テスト";iframe.setAttribute("aria-hidden","true");
-  iframe.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;";
   form=document.createElement("form");
   form.method="POST";form.action=PUSH_SENDER_URL;form.target=frameName;
   form.enctype="application/x-www-form-urlencoded";
-  form.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;";
   const field=document.createElement("input");field.type="hidden";field.name="payload";
   // Read-only diagnostic: verifies Firebase admin identity and OneSignal API-key
   // authentication. It does not create or send notifications or change Firestore.
   field.value=JSON.stringify({diagnostic:"auth-only",idToken});
-  form.append(field);document.body.append(iframe,form);
+  form.append(field);document.body.append(form);
   form.submit();form.remove();form=null;
-  $("statusMessage").textContent="認証確認テストを送信しました。通知は作成・送信していません。Apps Scriptの「実行数」でOneSignal認証結果を確認してください。";
-  window.setTimeout(()=>iframe&&iframe.remove(),30000);
+  $("statusMessage").textContent="認証確認リクエストを別タブへ送信しました。別タブにApps Scriptの応答が表示されます。通知は作成・送信していません。PCでApps Scriptの「実行数」も確認してください。";
  }catch(error){
-  if(iframe)iframe.remove();if(form)form.remove();
+  if(form)form.remove();
+  if(diagnosticWindow&&!diagnosticWindow.closed)diagnosticWindow.close();
   console.error("Push auth diagnostic failed:",error);
-  $("statusMessage").textContent="認証確認テストを開始できませんでした（"+String(error&&error.message||"エラー")+"）。通知は送信していません。";
+  $("statusMessage").textContent="認証確認を開始できませんでした（"+String(error&&error.message||"エラー")+"）。通知は送信していません。";
  }finally{transportTest.disabled=false;}
 });
 
