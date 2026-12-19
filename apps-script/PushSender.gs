@@ -1,5 +1,5 @@
 /**
- * OneSignal batch push sender.
+ * Firebase Cloud Messaging (FCM) batch push sender.
  * Firestore notifications are the source of truth; push is supplementary.
  * PUSH_SENDING_ENABLED must remain false until an explicitly approved live send.
  */
@@ -17,8 +17,8 @@ function doPost(e) {
     if (!request || typeof request !== "object" || Array.isArray(request)) throw new Error("INVALID_REQUEST");
     if (request.diagnostic === "auth-only") {
       verifyAdminForDiagnostic_(request);
-      verifyOneSignalApiKey_();
-      console.log("ONESIGNAL_AUTH_OK_HTTP_200");
+      verifyFcmAuth_();
+      console.log("FCM_OAUTH_TOKEN_AVAILABLE");
       return HtmlService.createHtmlOutput('<!doctype html><meta charset="utf-8"><title>認証確認完了</title>')
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
     }
@@ -47,38 +47,18 @@ function verifyAdminForDiagnostic_(request) {
   if (!profile || profile.isAdmin !== true) throw new Error("ADMIN_REQUIRED");
 }
 
-function verifyOneSignalApiKey_() {
+function verifyFcmAuth_() {
   const props = PropertiesService.getScriptProperties();
-  const appId = requiredProperty_(props, "ONESIGNAL_APP_ID");
-  const apiKey = requiredProperty_(props, "ONESIGNAL_REST_API_KEY");
-  logOneSignalKeyMetadata_(props);
-
-  // App API keys are scoped to a single app. Use an app-scoped, read-only
-  // endpoint to validate this credential; /apps/{app_id} is an app-management
-  // endpoint and is not an appropriate check for an App API key.
-  const url = "https://api.onesignal.com/notifications?app_id=" +
-    encodeURIComponent(appId) + "&limit=1";
-  let response;
+  requiredProperty_(props, "FIREBASE_PROJECT_ID");
+  let accessToken;
   try {
-    response = UrlFetchApp.fetch(url, {
-      method: "get",
-      headers: { Authorization: "Key " + apiKey },
-      muteHttpExceptions: true
-    });
+    accessToken = ScriptApp.getOAuthToken();
   } catch (_) {
-    throw new Error("ONESIGNAL_AUTH_CONNECTION_FAILED");
+    throw new Error("FCM_OAUTH_TOKEN_UNAVAILABLE");
   }
-  const code = response.getResponseCode();
-  console.log("OneSignal app-key read-only diagnostic:", "HTTP " + code);
-  if (code === 200) return;
-
-  // Keep the provider's explanation in Cloud logs, but sanitize any echoed
-  // credentials before logging.
-  const safeBody = sanitizeProviderDetail_(response.getContentText());
-  console.error("OneSignal app-key diagnostic response:", "HTTP " + code + (safeBody ? " / " + safeBody : ""));
-  if (code === 401) throw new Error("ONESIGNAL_AUTH_REJECTED_HTTP_401");
-  if (code === 403) throw new Error("ONESIGNAL_AUTH_FORBIDDEN_HTTP_403");
-  throw new Error("ONESIGNAL_AUTH_CHECK_HTTP_" + code);
+  if (!accessToken) throw new Error("FCM_OAUTH_TOKEN_UNAVAILABLE");
+  // Read-only: this checks token availability, not FCM IAM permission, and sends nothing.
+  console.log("FCM OAuth token available; FCM send permission is not tested by this diagnostic.");
 }
 
 function sendForVerifiedAdmin_(request) {
@@ -173,41 +153,54 @@ function sendForVerifiedAdmin_(request) {
   let finalStatus;
   let providerDetail = "";
   try {
-    const oneSignalAppId = requiredProperty_(props, "ONESIGNAL_APP_ID");
-    const oneSignalKey = requiredProperty_(props, "ONESIGNAL_REST_API_KEY");
     enforceRateLimit_(adminUid);
-    const payload = {
-      app_id: oneSignalAppId,
-      target_channel: "push",
-      include_aliases: { external_id: targetUids },
-      headings: { ja: title, en: title },
-      contents: { ja: message, en: message },
-      idempotency_key: requestId
-    };
-    let response;
-    try {
-      response = UrlFetchApp.fetch("https://api.onesignal.com/notifications", {
-        method: "post", contentType: "application/json",
-        headers: { Authorization: "Key " + oneSignalKey },
-        payload: JSON.stringify(payload), muteHttpExceptions: true
+    const accessToken = ScriptApp.getOAuthToken();
+    if (!accessToken) throw new Error("FCM_OAUTH_TOKEN_UNAVAILABLE");
+    const appUrl = "https://81st100hikitsugi.github.io/81st100attendance-system/employee_notifications.html";
+    let attempted = 0, accepted = 0, firstMessageName = "", firstFailure = "";
+
+    recipients.forEach(item => {
+      const uid = String(item.uid);
+      const tokenDocs = getFcmTokensForUser_(projectId, uid, idToken);
+      tokenDocs.forEach(tokenDoc => {
+        attempted++;
+        const result = sendFcmMessage_(projectId, accessToken, tokenDoc.token, title, message, appUrl);
+        if (result.code >= 200 && result.code < 300) {
+          accepted++;
+          if (!firstMessageName && result.data && typeof result.data.name === "string") firstMessageName = result.data.name;
+          return;
+        }
+        const providerStatus = result.data && result.data.error && result.data.error.status;
+        if (result.code === 404 && providerStatus === "UNREGISTERED") {
+          deleteFcmToken_(projectId, uid, tokenDoc.id, idToken);
+          return;
+        }
+        if (!firstFailure) {
+          if (result.code === 401) firstFailure = "FCM_AUTH_REJECTED_HTTP_401";
+          else if (result.code === 403) firstFailure = "FCM_AUTH_FORBIDDEN_HTTP_403";
+          else if (result.code === 429) firstFailure = "FCM_RATE_LIMITED";
+          else if (result.code >= 500) firstFailure = "PROVIDER_RESULT_UNKNOWN";
+          else firstFailure = "FCM_PROVIDER_REJECTED_HTTP_" + result.code;
+          providerDetail = "HTTP " + result.code + (result.safeDetail ? " / " + result.safeDetail : "");
+        }
       });
-    } catch (_) { throw new Error("PROVIDER_RESULT_UNKNOWN"); }
-    const code = response.getResponseCode();
-    const responseText = response.getContentText();
-    providerDetail = "HTTP " + code + (responseText ? " / " + sanitizeProviderDetail_(responseText) : "");
-    if (code >= 500) throw new Error("PROVIDER_RESULT_UNKNOWN");
-    if (code < 200 || code >= 300) throw new Error("PUSH_PROVIDER_REJECTED_HTTP_" + code);
-    let data;
-    try { data = JSON.parse(responseText); } catch (_) { throw new Error("PROVIDER_RESULT_UNKNOWN"); }
-    if (!data || typeof data !== "object" || Array.isArray(data) || typeof data.id !== "string") {
-      throw new Error("PROVIDER_RESULT_UNKNOWN");
+    });
+
+    if (accepted > 0) {
+      finalStatus = {
+        pushStatus: "accepted", pushCode: "ACCEPTED_BY_FCM",
+        pushProviderId: firstMessageName,
+        pushDetail: "FCM accepted " + accepted + "/" + attempted + " device(s)"
+      };
+    } else if (attempted === 0 || !firstFailure) {
+      finalStatus = {
+        pushStatus: "no_device", pushCode: "NO_FCM_REGISTERED_DEVICE",
+        pushProviderId: "",
+        pushDetail: attempted === 0 ? "No FCM tokens are registered for this recipient." : "All stored FCM tokens were no longer registered."
+      };
+    } else {
+      throw new Error(firstFailure);
     }
-    if (data.id && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.id)) {
-      throw new Error("PROVIDER_RESULT_UNKNOWN");
-    }
-    finalStatus = data.id
-      ? { pushStatus: "accepted", pushCode: "ACCEPTED_BY_ONESIGNAL", pushProviderId: data.id, pushDetail: providerDetail }
-      : { pushStatus: "no_device", pushCode: "NO_SUBSCRIBED_DEVICE", pushProviderId: "", pushDetail: providerDetail };
   } catch (error) {
     const code = safeErrorCode_(error);
     const status = code === "PROVIDER_RESULT_UNKNOWN" ? "unknown" : "failed";
@@ -218,8 +211,57 @@ function sendForVerifiedAdmin_(request) {
     });
     throw error;
   }
-
   recipients.forEach(item => updateNotificationStatus_(projectId, String(item.notificationId), idToken, finalStatus));
+}
+
+function getFcmTokensForUser_(projectId, uid, idToken) {
+  const url = firestoreCollectionUrl_(projectId, "students/" + uid + "/pushTokens") + "?pageSize=100";
+  const response = UrlFetchApp.fetch(url, {
+    method: "get", headers: { Authorization: "Bearer " + idToken }, muteHttpExceptions: true
+  });
+  if (response.getResponseCode() === 404) return [];
+  if (response.getResponseCode() !== 200) throw new Error("FCM_TOKEN_READ_FAILED");
+  const documents = (JSON.parse(response.getContentText()).documents || []);
+  return documents.map(document => {
+    const fields = document.fields || {};
+    const token = fields.token && fields.token.stringValue || "";
+    const id = String(document.name || "").split("/").pop();
+    return token && id ? { id, token } : null;
+  }).filter(Boolean).slice(0, 20);
+}
+
+function sendFcmMessage_(projectId, accessToken, token, title, message, appUrl) {
+  const url = "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/messages:send";
+  const payload = {
+    message: {
+      token,
+      notification: { title, body: message },
+      data: { title, body: message, url: appUrl },
+      webpush: { headers: { Urgency: "high" }, fcmOptions: { link: appUrl } }
+    }
+  };
+  let response;
+  try {
+    response = UrlFetchApp.fetch(url, {
+      method: "post", contentType: "application/json",
+      headers: { Authorization: "Bearer " + accessToken },
+      payload: JSON.stringify(payload), muteHttpExceptions: true
+    });
+  } catch (_) { throw new Error("PROVIDER_RESULT_UNKNOWN"); }
+  const code = response.getResponseCode(), raw = response.getContentText();
+  let data = {};
+  try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
+  return { code, data, safeDetail: sanitizeProviderDetail_(raw) };
+}
+
+function deleteFcmToken_(projectId, uid, installationId, idToken) {
+  const url = firestoreDocumentUrl_(projectId, "students/" + uid + "/pushTokens/" + installationId);
+  const response = UrlFetchApp.fetch(url, {
+    method: "delete", headers: { Authorization: "Bearer " + idToken }, muteHttpExceptions: true
+  });
+  if (response.getResponseCode() !== 200 && response.getResponseCode() !== 404) {
+    console.warn("Could not remove an expired FCM token:", response.getResponseCode());
+  }
 }
 
 function enforceRateLimit_(adminUid) {
@@ -280,26 +322,14 @@ function firestoreDocumentUrl_(projectId, path) {
   return "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) +
     "/databases/(default)/documents/" + path.split("/").map(encodeURIComponent).join("/");
 }
-function requiredProperty_(props, name) {
-  const rawValue = props.getProperty(name);
-  const value = String(rawValue || "").trim();
-  if (!value) throw new Error("CONFIG_MISSING_" + name);
-  // Accept a copied value with or without the OneSignal header prefix.
-  return name === "ONESIGNAL_REST_API_KEY" ? value.replace(/^Key\s+/i, "") : value;
+function firestoreCollectionUrl_(projectId, path) {
+  return "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) +
+    "/databases/(default)/documents/" + path.split("/").map(encodeURIComponent).join("/");
 }
-function logOneSignalKeyMetadata_(props) {
-  const raw = String(props.getProperty("ONESIGNAL_REST_API_KEY") || "");
-  const trimmed = raw.trim();
-  const withoutHeader = trimmed.replace(/^Key\\s+/i, "");
-  // Log shape only. Never log the key, a substring, or a reversible fingerprint.
-  console.log("OneSignal API key metadata:", JSON.stringify({
-    rawLength: raw.length,
-    trimmedLength: trimmed.length,
-    startsWithAppKeyPrefix: withoutHeader.startsWith("os_v2_app_"),
-    hasOuterWhitespace: raw !== trimmed,
-    hasWhitespaceInsideValue: /\\s/.test(withoutHeader),
-    hasAuthorizationPrefixStored: /^Key\\s+/i.test(trimmed)
-  }));
+function requiredProperty_(props, name) {
+  const value = String(props.getProperty(name) || "").trim();
+  if (!value) throw new Error("CONFIG_MISSING_" + name);
+  return value;
 }
 
 function sha256_(value) {
