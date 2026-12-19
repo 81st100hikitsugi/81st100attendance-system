@@ -160,6 +160,18 @@
           $("enablePushBtn").textContent = "通知は有効です";
           $("enablePushBtn").disabled = true;
           $("pushStatus").textContent = "この端末ではプッシュ通知が有効です。";
+          const check = await module.inspectFcmRegistration(user.uid);
+          const diagnostic = document.createElement("small");
+          diagnostic.id = "fcmRegistrationDiagnostic";
+          diagnostic.style.cssText = "display:block;margin-top:8px;line-height:1.6;";
+          if (check.ok) {
+            diagnostic.textContent = check.count > 0
+              ? "登録情報の確認：Firestoreに端末登録 " + check.count + " 件があります。"
+              : "登録情報の確認：Firestoreに端末登録が見つかりません。";
+          } else {
+            diagnostic.textContent = "登録情報の確認：読み取りに失敗しました（" + check.reason + "）。";
+          }
+          $("pushStatus").append(diagnostic);
         } else if (state.reason === "configuration_missing") {
           $("enablePushBtn").disabled = true;
           $("pushStatus").textContent = "プッシュ通知の初期設定中です。通常の通知一覧は引き続き利用できます。";
