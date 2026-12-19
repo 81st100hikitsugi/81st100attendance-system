@@ -18,7 +18,7 @@ textarea{height:120px;resize:vertical}#statusMessage{overflow-wrap:anywhere}.but
 <body class="app-shell-pending">
 <div class="container">
 <h2>通知作成</h2>
-<p id="safetyNotice" style="padding:10px;border-radius:6px;background:#fff4d6;color:#704d00;font-size:13px;line-height:1.6;">切替準備中です。管理者本人宛てのテスト通知1件だけを選択できます。他の利用者・全員宛ては利用できません。</p>
+<p id="safetyNotice" style="padding:10px;border-radius:6px;background:#fff4d6;color:#704d00;font-size:13px;line-height:1.6;">個人宛ては対象者を選択し、全員宛ては全登録ユーザーに通知します。送信前に対象人数を確認してください。</p>
 <p id="statusMessage">生徒一覧を読み込み中...</p>
 <label>タイトル</label><input type="text" id="titleInput" maxlength="80" placeholder="例：遅刻について">
 <label>本文</label><textarea id="messageInput" maxlength="500" placeholder="通知内容を入力してください"></textarea>
@@ -35,13 +35,14 @@ import {mountAppShell} from "./shared/app-shell.js?v=20261120-10";
 import {submitPushViaAppsScript} from "./shared/push-bridge.js";
 const $=id=>document.getElementById(id),send=$("sendBtn"),transportTest=$("transportTestBtn");
 const PUSH_SENDER_URL="https://script.google.com/macros/s/AKfycbxxDZdOj68QrrUAfpCopPVrQ0nTt_qSqq11E9ijjArmQv0iBr6G151OSWI6vDR7WdnuhQ/exec";
-// Hard client-side lock: all-recipient delivery cannot be started until a separately reviewed release.
-const ALL_RECIPIENTS_ARMED=false;
-const PUSH_SELF_TEST_ONLY=true;
+// Recipient scopes are released. The server-side PUSH_ALL_RECIPIENTS_ENABLED
+// property must also be true before non-self recipients can receive push.
+const ALL_RECIPIENTS_ARMED=true;
+const PUSH_SELF_TEST_ONLY=false;
 let currentUser=null,students=[];
 function updateTargetInfo(){
  const target=$("targetSelect").value;
- if(target==="__all__"){$("recipientInfo").textContent="全員宛ては診断中のため利用できません。";send.disabled=true;}
+ if(target==="__all__"){$("recipientInfo").textContent="全登録ユーザー "+students.length+" 人が対象です。";send.disabled=!ALL_RECIPIENTS_ARMED||students.length===0||students.length>100;}
  else{$("recipientInfo").textContent=target?"対象："+(students.find(x=>x.uid===target)?.name||"選択したユーザー"):"";send.disabled=!target;}
 }
 async function loadStudents(){
@@ -51,6 +52,7 @@ async function loadStudents(){
  select.replaceChildren(new Option("選択してください",""));
  const visible=PUSH_SELF_TEST_ONLY?students.filter(x=>x.uid===currentUser?.uid):students;
  visible.sort((a,b)=>a.name.localeCompare(b.name,"ja")).forEach(x=>select.add(new Option(x.name,x.uid)));
+ if(ALL_RECIPIENTS_ARMED&&!PUSH_SELF_TEST_ONLY)select.add(new Option("全員（全登録ユーザー）","__all__"));
  $("statusMessage").textContent="送信先を選択してください。";
  updateTargetInfo();
 }
@@ -99,14 +101,16 @@ transportTest.addEventListener("click",async()=>{
 
 send.addEventListener("click",async()=>{
  const title=$("titleInput").value.trim(),message=$("messageInput").value.trim(),target=$("targetSelect").value;
- if(target==="__all__"||target!==currentUser?.uid){$("statusMessage").textContent="診断中は管理者本人宛てのテスト1件のみ送信できます。通知は登録していません。";return;}
+ if(target==="__all__"&&!ALL_RECIPIENTS_ARMED){$("statusMessage").textContent="全員宛ては現在利用できません。";return;}
+ if(target!=="__all__"&&!students.some(x=>x.uid===target)){$("statusMessage").textContent="送信対象を確認できません。通知は登録していません。";return;}
  if(!title||!message||!target||!currentUser){$("statusMessage").textContent="タイトル・本文・対象を確認してください。";return;}
  if(title.length>80||message.length>500){$("statusMessage").textContent="タイトルは80文字以内、本文は500文字以内です。";return;}
- if(PUSH_SELF_TEST_ONLY&&target!==currentUser.uid){$("statusMessage").textContent="診断中は管理者本人宛てのみ選択できます。";return;}
- const recipients=[currentUser.uid];
- if(!recipients.length||recipients.length>100){$("statusMessage").textContent="対象人数が送信上限を超えています。";return;}
- if(!window.confirm("管理者本人だけにテスト通知を1件登録し、FCMへプッシュ送信を依頼します。実際に端末へ通知が届く可能性があります。続行しますか？"))return;
- send.disabled=true;$("statusMessage").textContent="通知を登録しています...";
+ if(PUSH_SELF_TEST_ONLY&&target!==currentUser.uid){$("statusMessage").textContent="現在は管理者本人宛てのみ選択できます。";return;}
+ const recipients=target==="__all__"?students.map(x=>x.uid):[target];
+ if(!recipients.length||recipients.length>100){$("statusMessage").textContent="対象人数が送信上限（100人）を超えています。通知は登録していません。";return;}
+ const scopeLabel=target==="__all__"?"全登録ユーザー "+recipients.length+" 人":"選択した1人";
+ if(!window.confirm(scopeLabel+"に通知を登録し、FCMへプッシュ送信を依頼します。実際に通知が届く可能性があります。送信先を確認して続行しますか？"))return;
+ send.disabled=true;$("statusMessage").textContent="通知を登録しています（"+recipients.length+"人）...";
  let stage="Firestoreへの通知登録";
  let notificationRegistered=false;
  try{
