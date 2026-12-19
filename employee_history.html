@@ -40,12 +40,12 @@
 <meta name="robots" content="noindex, nofollow">
 </head>
 
-<body class="app-shell-pending">
-<div class="container">
-  <h2 id="userName">打刻履歴</h2>
+<body class="app-shell-pending attendance-history-page">
+<div class="container attendance-history-container">
+  <h1 id="userName">打刻履歴</h1>
   <p id="statusMessage">読み込み中...</p>
 
-  <ul id="historyList"></ul>
+  <div class="table-wrap"><table class="attendance-history-table"><thead><tr><th>日付</th><th>状態</th><th>時刻・シフト</th></tr></thead><tbody id="historyList"><tr><td colspan="3">読み込み中...</td></tr></tbody></table></div>
 </div>
 
 <script type="module">
@@ -83,7 +83,7 @@
       return;
     }
     const displayName = profile.name || user.email;
-    document.getElementById("userName").textContent = `ようこそ、${displayName} さん`;
+    document.getElementById("userName").textContent = "打刻履歴";
     document.getElementById("statusMessage").textContent = `${displayName} さんの履歴`;
 
     loadHistory();
@@ -92,7 +92,7 @@
   // 履歴読み込み
   async function loadHistory() {
     const historyList = document.getElementById("historyList");
-    historyList.innerHTML = "";
+    historyList.replaceChildren();
 
     const q = query(
       collection(db, "attendanceItems"),
@@ -109,7 +109,12 @@
     }
 
     if (snapshot.empty) {
-      historyList.innerHTML = "<li>履歴がありません</li>";
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 3;
+      cell.textContent = "履歴がありません";
+      row.appendChild(cell);
+      historyList.appendChild(row);
       return;
     }
 
@@ -122,16 +127,18 @@
     }).sort((a, b) => b.timestamp - a.timestamp);
 
     records.forEach(({ data, timestamp }) => {
-      const li = document.createElement("li");
-      const dateText = timestamp ? new Date(timestamp).toLocaleString("ja-JP") : "";
-      if (data.state === "出勤予定") {
-        const scheduledDate = timestamp ? new Date(timestamp).toLocaleDateString("ja-JP") : "日付不明";
-        li.textContent = `${scheduledDate}：出勤予定${data.shift ? `（${data.shift}）` : ""}`;
-      } else {
-        const timeText = data.time || dateText || "時刻不明";
-        li.textContent = `${data.state || "状態未設定"}：${timeText}`;
-      }
-      historyList.appendChild(li);
+      const row = document.createElement("tr");
+      const dateCell = document.createElement("td");
+      const stateCell = document.createElement("td");
+      const detailCell = document.createElement("td");
+      const date = timestamp ? new Date(timestamp) : null;
+      dateCell.textContent = date ? date.toLocaleDateString("ja-JP") : "日付不明";
+      stateCell.textContent = data.state || "状態未設定";
+      detailCell.textContent = data.state === "出勤予定"
+        ? (data.shift || "シフト未設定")
+        : (data.time || (date ? date.toLocaleTimeString("ja-JP", {hour:"2-digit",minute:"2-digit"}) : "時刻不明"));
+      row.append(dateCell, stateCell, detailCell);
+      historyList.appendChild(row);
     });
   }
 </script>
