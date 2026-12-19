@@ -332,3 +332,95 @@ body:is(.app-shell-pending, .app-shell-ready) .table-wrap {
 }
 
 @media(max-width:600px){body:is(.app-shell-pending, .app-shell-ready){padding-top:0 !important;}}
+
+
+/* 打刻履歴系画面：一般的で見やすい一覧表示に統一 */
+body.attendance-history-page .attendance-history-container {
+  text-align:left;
+}
+body.attendance-history-page .attendance-history-container > h1,
+body.attendance-history-page .attendance-history-container > h2 {
+  margin:0 0 12px;
+  padding:0 0 12px;
+  border-bottom:1px solid var(--ui-border);
+  text-align:left !important;
+}
+body.attendance-history-page #statusMessage {
+  margin:12px 0 16px;
+  color:var(--ui-muted);
+  text-align:left;
+}
+body.attendance-history-page .controls {
+  margin:14px 0 16px;
+  gap:10px;
+}
+body.attendance-history-page .table-wrap {
+  width:100%;
+  margin-top:12px;
+  overflow-x:auto;
+  border:1px solid var(--ui-border);
+  border-radius:8px;
+  background:#fff;
+}
+body.attendance-history-page table {
+  width:100%;
+  margin:0;
+  border:0;
+  border-collapse:collapse;
+  table-layout:auto;
+  font-size:.92rem;
+}
+body.attendance-history-page th,
+body.attendance-history-page td {
+  padding:10px 12px;
+  border:0;
+  border-bottom:1px solid var(--ui-border);
+  text-align:left;
+  vertical-align:middle;
+  overflow-wrap:anywhere;
+}
+body.attendance-history-page th {
+  background:#f1f4f8 !important;
+  color:#344256 !important;
+  font-weight:650;
+  white-space:nowrap;
+}
+body.attendance-history-page tbody tr:nth-child(even) {
+  background:#fafbfd;
+}
+body.attendance-history-page tbody tr:last-child td {
+  border-bottom:0;
+}
+body.attendance-history-page tbody tr:hover {
+  background:#f3f7fb;
+}
+body.attendance-history-page td[colspan] {
+  padding:20px 12px;
+  color:var(--ui-muted);
+  text-align:center;
+}
+body.attendance-history-page tr.late td:last-child,
+body.attendance-history-page tr.early td:last-child,
+body.attendance-history-page tr.alert td:last-child {
+  color:#a32020;
+  font-weight:650;
+}
+body.attendance-history-page tr.ok td:last-child {
+  color:#176b37;
+  font-weight:650;
+}
+@media(max-width:600px) {
+  body.attendance-history-page .attendance-history-container {
+    padding:14px;
+  }
+  body.attendance-history-page table {
+    font-size:.86rem;
+  }
+  body.attendance-history-page th,
+  body.attendance-history-page td {
+    padding:9px 10px;
+  }
+  body.attendance-history-page .controls {
+    align-items:stretch;
+  }
+}
