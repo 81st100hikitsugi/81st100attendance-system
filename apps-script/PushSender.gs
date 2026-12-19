@@ -17,7 +17,8 @@ function doPost(e) {
     if (!request || typeof request !== "object" || Array.isArray(request)) throw new Error("INVALID_REQUEST");
     if (request.diagnostic === "auth-only") {
       verifyAdminForDiagnostic_(request);
-      console.log("AUTH_DIAGNOSTIC_OK");
+      verifyOneSignalApiKey_();
+      console.log("ONESIGNAL_AUTH_OK_HTTP_200");
       return HtmlService.createHtmlOutput('<!doctype html><meta charset="utf-8"><title>認証確認完了</title>')
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
     }
@@ -44,6 +45,31 @@ function verifyAdminForDiagnostic_(request) {
   if (users.length !== 1 || !users[0].localId || users[0].disabled === true) throw new Error("AUTH_INVALID");
   const profile = getStudentProfile_(projectId, String(users[0].localId), idToken);
   if (!profile || profile.isAdmin !== true) throw new Error("ADMIN_REQUIRED");
+}
+
+function verifyOneSignalApiKey_() {
+  const props = PropertiesService.getScriptProperties();
+  const appId = requiredProperty_(props, "ONESIGNAL_APP_ID");
+  const apiKey = requiredProperty_(props, "ONESIGNAL_REST_API_KEY");
+  // Read-only endpoint: confirms the App API Key without creating or sending
+  // a notification and without requiring a particular OneSignal user.
+  const url = "https://api.onesignal.com/notifications?app_id=" +
+    encodeURIComponent(appId) + "&limit=1";
+  let response;
+  try {
+    response = UrlFetchApp.fetch(url, {
+      method: "get",
+      headers: { Authorization: "Key " + apiKey },
+      muteHttpExceptions: true
+    });
+  } catch (_) {
+    throw new Error("ONESIGNAL_AUTH_CONNECTION_FAILED");
+  }
+  const code = response.getResponseCode();
+  if (code === 200) return;
+  if (code === 401) throw new Error("ONESIGNAL_AUTH_REJECTED_HTTP_401");
+  if (code === 403) throw new Error("ONESIGNAL_AUTH_FORBIDDEN_HTTP_403");
+  throw new Error("ONESIGNAL_AUTH_CHECK_HTTP_" + code);
 }
 
 function sendForVerifiedAdmin_(request) {
