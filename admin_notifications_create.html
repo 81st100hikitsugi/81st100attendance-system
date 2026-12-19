@@ -83,8 +83,8 @@ transportTest.addEventListener("click",async()=>{
   form.method="POST";form.action=PUSH_SENDER_URL;form.target=frameName;
   form.enctype="application/x-www-form-urlencoded";
   const field=document.createElement("input");field.type="hidden";field.name="payload";
-  // Read-only diagnostic: verifies Firebase admin identity and OneSignal API-key
-  // authentication. It does not create or send notifications or change Firestore.
+  // Read-only diagnostic: verifies Firebase admin identity and Apps Script OAuth-token
+  // availability for FCM. It does not create or send notifications or change Firestore.
   field.value=JSON.stringify({diagnostic:"auth-only",idToken});
   form.append(field);document.body.append(form);
   form.submit();form.remove();form=null;
