@@ -21,7 +21,7 @@ In the Apps Script editor for `PushSender-production`:
 3. Add this scope to the existing `oauthScopes` array:
    `https://www.googleapis.com/auth/firebase.messaging`
 4. If the manifest declares scopes explicitly, keep `https://www.googleapis.com/auth/script.external_request` as well.
-5. Save the manifest and run a function from the Apps Script editor once as the deployment owner to approve the new permission. The read-only web diagnostic confirms only that an OAuth token can be obtained; it does not send a push or prove FCM IAM permission.
+5. Save the manifest and run `authorizeFcmSender()` from the Apps Script editor once as the deployment owner to approve the new permission. The read-only web diagnostic confirms only that an OAuth token can be obtained; it does not send a push or prove FCM IAM permission.
 
 The web app must execute as the deployment owner for the OAuth token to represent the authorized sender. Do not change the deployment URL or access permissions.
 
