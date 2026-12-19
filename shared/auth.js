@@ -2,7 +2,6 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { auth, db, persistenceReady } from "./firebase.js";
 import { mountAppShell } from "./app-shell.js";
-import { removeFcmTokenForUser } from "./fcm-push.js";
 
 export async function getUserProfile(user) {
   if (!user) return null;
@@ -93,7 +92,14 @@ export function requireAdmin({ loginUrl = "../index.html", deniedUrl = "../emplo
 }
 
 export async function logout(redirectUrl = "../index.html") {
-  if (auth.currentUser) await removeFcmTokenForUser(auth.currentUser.uid);
+  if (auth.currentUser) {
+    try {
+      const { removeFcmTokenForUser } = await import("./fcm-push.js");
+      await removeFcmTokenForUser(auth.currentUser.uid);
+    } catch (error) {
+      console.warn("FCM端末登録の解除を確認できませんでした。", error);
+    }
+  }
   await signOut(auth);
   window.location.replace(redirectUrl);
 }
