@@ -51,11 +51,12 @@
     .button, a.button { width:100%; box-sizing:border-box; }
   }
 
+  body.notification-page:is(.app-shell-pending,.app-shell-ready) { padding-bottom:calc(68px + env(safe-area-inset-bottom)) !important; }
 </style>
 <meta name="robots" content="noindex, nofollow">
 </head>
 
-<body class="app-shell-pending">
+<body class="app-shell-pending notification-page">
 <div class="container">
   <h2 id="userName">通知一覧</h2>
   <p id="statusMessage">読み込み中...</p>
