@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="./shared/app-shell.css?v=20261120-11">
+<link rel="stylesheet" href="./shared/app-shell.css?v=20261219-1">
 <title>通知一覧 - 生徒用</title>
 <style>
   * { box-sizing: border-box; }
@@ -51,8 +51,6 @@
     .button, a.button { width:100%; box-sizing:border-box; }
   }
 
-/* Keep the shared bottom navigation spacing even when this page sets body padding. */
-body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-area-inset-bottom)) !important;}
 </style>
 <meta name="robots" content="noindex, nofollow">
 </head>
@@ -75,7 +73,7 @@ body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-
   import {collection,query,where,getDocs,getDocsFromCache} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
   import {db,persistenceReady} from "./shared/firebase.js";
   import {requireUser} from "./shared/auth.js";
-  import {mountAppShell} from "./shared/app-shell.js?v=20261120-10";
+  import {mountAppShell} from "./shared/app-shell.js?v=20261219-1";
 
   const $=id=>document.getElementById(id);
   let signedInUid=null;
