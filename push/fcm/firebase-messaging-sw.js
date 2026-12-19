@@ -1,4 +1,18 @@
 /* Firebase Cloud Messaging worker, isolated from the root offline PWA worker. */
+// Register click handling before Firebase Messaging, as required by the FCM web SDK.
+self.addEventListener("notificationclick", (event) => {
+  const targetUrl = event.notification?.data?.url ||
+    "https://81st100hikitsugi.github.io/81st100attendance-system/employee_notifications.html";
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url === targetUrl && "focus" in client) return client.focus();
+    }
+    return self.clients.openWindow(targetUrl);
+  })());
+});
+
 importScripts(
   "https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js",
   "https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js"
