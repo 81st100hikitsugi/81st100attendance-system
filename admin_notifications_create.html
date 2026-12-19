@@ -18,7 +18,7 @@ textarea{height:120px;resize:vertical}#statusMessage{overflow-wrap:anywhere}.but
 <body class="app-shell-pending">
 <div class="container">
 <h2>通知作成</h2>
-<p id="safetyNotice" style="padding:10px;border-radius:6px;background:#fff4d6;color:#704d00;font-size:13px;line-height:1.6;">診断用の一時設定です。管理者本人宛てのテスト通知1件だけを送信できます。他の利用者・全員宛ては選択できません。</p>
+<p id="safetyNotice" style="padding:10px;border-radius:6px;background:#fff4d6;color:#704d00;font-size:13px;line-height:1.6;">切替準備中です。管理者本人宛てのテスト通知1件だけを選択できます。他の利用者・全員宛ては利用できません。</p>
 <p id="statusMessage">生徒一覧を読み込み中...</p>
 <label>タイトル</label><input type="text" id="titleInput" maxlength="80" placeholder="例：遅刻について">
 <label>本文</label><textarea id="messageInput" maxlength="500" placeholder="通知内容を入力してください"></textarea>
@@ -66,7 +66,7 @@ requireAdmin({loginUrl:"./index.html",deniedUrl:"./home.html",
 
 transportTest.addEventListener("click",async()=>{
  transportTest.disabled=true;
- $("statusMessage").textContent="認証確認テストを準備しています...";
+ $("statusMessage").textContent="FCM認証設定の確認を準備しています...";
  let diagnosticWindow=null,form=null;
  const frameName="push_auth_probe_"+crypto.randomUUID().replace(/-/g,"");
  try{
@@ -74,8 +74,8 @@ transportTest.addEventListener("click",async()=>{
   // may block a new window if it is opened only after the async token lookup.
   diagnosticWindow=window.open("about:blank",frameName);
   if(!diagnosticWindow)throw new Error("別タブがブロックされました。Safariのポップアップ設定を確認してください。");
-  diagnosticWindow.document.title="OneSignal認証確認";
-  diagnosticWindow.document.body.textContent="認証確認リクエストを送信しています...";
+  diagnosticWindow.document.title="FCM認証確認";
+  diagnosticWindow.document.body.textContent="FCM認証設定を確認しています...";
   if(!currentUser)throw new Error("ログイン状態を確認できません。");
   const idToken=await currentUser.getIdToken();
   if(!idToken)throw new Error("認証トークンを取得できません。");
@@ -88,7 +88,7 @@ transportTest.addEventListener("click",async()=>{
   field.value=JSON.stringify({diagnostic:"auth-only",idToken});
   form.append(field);document.body.append(form);
   form.submit();form.remove();form=null;
-  $("statusMessage").textContent="認証確認リクエストを別タブへ送信しました。別タブにApps Scriptの応答が表示されます。通知は作成・送信していません。PCでApps Scriptの「実行数」も確認してください。";
+  $("statusMessage").textContent="FCM認証設定の確認リクエストを別タブへ送信しました。別タブにApps Scriptの応答が表示されます。通知は作成・送信していません。PCでApps Scriptの「実行数」も確認してください。";
  }catch(error){
   if(form)form.remove();
   if(diagnosticWindow&&!diagnosticWindow.closed)diagnosticWindow.close();
@@ -105,7 +105,7 @@ send.addEventListener("click",async()=>{
  if(PUSH_SELF_TEST_ONLY&&target!==currentUser.uid){$("statusMessage").textContent="診断中は管理者本人宛てのみ選択できます。";return;}
  const recipients=[currentUser.uid];
  if(!recipients.length||recipients.length>100){$("statusMessage").textContent="対象人数が送信上限を超えています。";return;}
- if(!window.confirm("管理者本人だけにテスト通知を1件登録し、プッシュ送信を依頼します。実際に端末へ通知が届く可能性があります。続行しますか？"))return;
+ if(!window.confirm("管理者本人だけにテスト通知を1件登録し、FCMへプッシュ送信を依頼します。実際に端末へ通知が届く可能性があります。続行しますか？"))return;
  send.disabled=true;$("statusMessage").textContent="通知を登録しています...";
  let stage="Firestoreへの通知登録";
  let notificationRegistered=false;
@@ -131,7 +131,7 @@ send.addEventListener("click",async()=>{
     const result=values[0];
     const detail=result.detail?(" / 詳細: "+result.detail):"";
     $("statusMessage").textContent="診断結果: "+result.status+" / "+(result.code||"コードなし")+detail+
-      (result.status==="accepted"?"。OneSignal受付済みです。端末への到達は別途確認が必要です。":"。この結果をもとに次の修正箇所を特定できます。");
+      (result.status==="accepted"?"。FCM受付済みです。端末への到達は別途確認が必要です。":"。この結果をもとに次の修正箇所を特定できます。");
    }};
   refs.forEach((ref,i)=>unsubs.push(onSnapshot(ref,snap=>{if(snap.exists()){const d=snap.data();states.set(items[i].uid,{status:d.pushStatus||"queued",code:d.pushCode||"",detail:d.pushDetail||""});finish();}})));
   stage="Firebase認証トークンの取得";
