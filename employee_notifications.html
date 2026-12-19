@@ -60,7 +60,7 @@
   <p id="statusMessage">読み込み中...</p>
   <section id="pushSettings" aria-labelledby="pushHeading" style="margin:12px 0;padding:12px;background:#f3f7fc;border-radius:8px;">
     <strong id="pushHeading">プッシュ通知</strong>
-    <p id="pushDescription" style="font-size:13px;line-height:1.6;">この端末で通知を受け取るには、下のボタンから通知を有効にしてください。端末の購読情報は通知配信サービスOneSignalで管理されます。通知の許可を求める画面は、ボタンを押したときだけ表示されます。</p>
+    <p id="pushDescription" style="font-size:13px;line-height:1.6;">この端末でプッシュ通知を受け取るには、下のボタンから通知を有効にしてください。端末の登録情報はFirebase Cloud Messaging（FCM）で管理されます。通知の許可を求める画面は、ボタンを押したときだけ表示されます。</p>
     <button id="enablePushBtn" type="button" disabled style="width:100%;padding:10px;border:0;border-radius:6px;background:#2878c8;color:white;font:inherit;">この端末で通知を有効にする</button>
     <p id="pushStatus" role="status" style="font-size:13px;margin-bottom:0;"></p>
   </section>
@@ -73,23 +73,31 @@
   import {db,persistenceReady} from "./shared/firebase.js";
   import {requireUser} from "./shared/auth.js";
   import {mountAppShell} from "./shared/app-shell.js?v=20261120-10";
-  import {enableOneSignalForUser,prepareOneSignal,syncOneSignalUser} from "./shared/onesignal.js";
 
   const $=id=>document.getElementById(id);
   let signedInUid=null;
+  let fcmModule=null;
+  const fcmModulePromise = import("./shared/fcm-push.js").then((module)=>{
+    fcmModule=module;
+    return module;
+  }).catch((error)=>{
+    console.warn("FCM module is unavailable; in-app notifications remain available.",error);
+    return null;
+  });
   $("enablePushBtn").addEventListener("click",async()=>{
     const button=$("enablePushBtn");
     if(!signedInUid){$("pushStatus").textContent="ログイン状態を確認できません。ページを再読み込みしてください。";return}
     button.disabled=true;$("pushStatus").textContent="通知設定を確認しています...";
     let enabled=false;
     try{
-      const result=await enableOneSignalForUser(signedInUid);
+      if(!fcmModule){$("pushStatus").textContent="プッシュ通知の設定にはインターネット接続が必要です。通知一覧は引き続き利用できます。";return;}
+      const result=await fcmModule.enableFcmForUser(signedInUid);
       enabled=result.enabled===true;
       if(result.enabled){$("pushStatus").textContent="この端末のプッシュ通知を有効にしました。";button.textContent="通知は有効です";}
       else{$("pushStatus").textContent="通知が許可されませんでした。ブラウザの通知設定も確認してください。";}
     }catch(error){
       console.warn("Push opt-in failed:",error);
-      $("pushStatus").textContent="通知を有効にできませんでした。この端末・ブラウザがWeb Pushに対応しているか確認してください。";
+      $("pushStatus").textContent=error?.message==="FCM_VAPID_KEY_NOT_CONFIGURED"?"プッシュ通知の初期設定がまだ完了していません。":"通知を有効にできませんでした。この端末・ブラウザがWeb Pushに対応しているか確認してください。";
     }finally{button.disabled=enabled;}
   });
   function showError(message){$("statusMessage").textContent=message}
@@ -140,17 +148,27 @@
       const name=profile?.name||user.email||"ユーザー";
       $("userName").textContent="ようこそ、"+name+" さん";
       showError(name+" さんの通知");
-      // 通知一覧と共通シェルを先に表示し、OneSignal初期化で画面表示を待たせない。
-      void prepareOneSignal().then(async(pushReady)=>{
-        if(!pushReady){$("pushStatus").textContent="プッシュ通知の準備ができませんでした。通常の通知一覧は引き続き利用できます。";return;}
-        const alreadyEnabled = await syncOneSignalUser(user.uid);
-        if (alreadyEnabled) {
+      // FCM登録の確認はバックグラウンドで行い、通知一覧の表示を待たせない。
+      void fcmModulePromise.then(async(module)=>{
+        if(!module){
+          $("enablePushBtn").disabled=true;
+          $("pushStatus").textContent="プッシュ通知の準備ができません。通常の通知一覧は引き続き利用できます。";
+          return;
+        }
+        const state=await module.syncFcmUser(user.uid);
+        if (state.enabled) {
           $("enablePushBtn").textContent = "通知は有効です";
           $("enablePushBtn").disabled = true;
           $("pushStatus").textContent = "この端末ではプッシュ通知が有効です。";
+        } else if (state.reason === "configuration_missing") {
+          $("enablePushBtn").disabled = true;
+          $("pushStatus").textContent = "プッシュ通知の初期設定中です。通常の通知一覧は引き続き利用できます。";
         } else {
           $("enablePushBtn").disabled = false;
         }
+      }).catch((error)=>{
+        console.warn("FCM端末登録の確認に失敗しました。",error);
+        $("enablePushBtn").disabled = false;
       });
       await loadNotifications(user.uid);
     },

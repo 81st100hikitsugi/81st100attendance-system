@@ -36,6 +36,20 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Each user can register only their own FCM device tokens.
+    // Administrators may read a verified recipient's tokens during dispatch.
+    match /students/{uid}/pushTokens/{installationId} {
+      allow get, list: if isSelf(uid) || isAdmin();
+      allow create, update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['token', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['token', 'updatedAt'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 20
+        && request.resource.data.token.size() <= 4096
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isSelf(uid) || isAdmin();
+    }
+
     // Attendance records: users create/read their own records; admins manage all records.
     // Registered kiosk devices may read today's records and create records for existing students.
     match /attendanceItems/{itemId} {
