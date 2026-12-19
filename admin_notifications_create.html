@@ -81,12 +81,12 @@ transportTest.addEventListener("click",async()=>{
   form.enctype="application/x-www-form-urlencoded";
   form.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;";
   const field=document.createElement("input");field.type="hidden";field.name="payload";
-  // Auth-only diagnostic: verifies Firebase identity and isAdmin, without
-  // creating notifications, changing Firestore documents, or calling OneSignal.
+  // Read-only diagnostic: verifies Firebase admin identity and OneSignal API-key
+  // authentication. It does not create or send notifications or change Firestore.
   field.value=JSON.stringify({diagnostic:"auth-only",idToken});
   form.append(field);document.body.append(iframe,form);
   form.submit();form.remove();form=null;
-  $("statusMessage").textContent="認証確認テストを送信しました。通知は作成・送信していません。Apps Scriptの「実行数」で結果を確認してください。";
+  $("statusMessage").textContent="認証確認テストを送信しました。通知は作成・送信していません。Apps Scriptの「実行数」でOneSignal認証結果を確認してください。";
   window.setTimeout(()=>iframe&&iframe.remove(),30000);
  }catch(error){
   if(iframe)iframe.remove();if(form)form.remove();
