@@ -36,7 +36,7 @@ function ensureCurrentShellStyles() {
   const link = document.createElement("link");
   link.id = "app-shell-current-styles";
   link.rel = "stylesheet";
-  link.href = new URL("./app-shell.css?v=20261219-8", import.meta.url).href;
+  link.href = new URL("./app-shell.css?v=20261219-9", import.meta.url).href;
   document.head.append(link);
 }
 
