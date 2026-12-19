@@ -1,9 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="丸太">
-  <!-- 横向きの丸太 -->
-  <path d="M6.5 5.5H18c2 0 3.5 2.9 3.5 6.5s-1.5 6.5-3.5 6.5H6.5"/>
-  <!-- 切り口 -->
-  <path d="M6.5 5.5C4.3 5.5 2.5 8.4 2.5 12s1.8 6.5 4 6.5 4-2.9 4-6.5-1.8-6.5-4-6.5Z"/>
-  <!-- 年輪 -->
-  <path d="M6.5 8.5c-1.2 0-2.2 1.6-2.2 3.5s1 3.5 2.2 3.5 2.2-1.6 2.2-3.5-1-3.5-2.2-3.5Z"/>
-  <path d="M6.5 10.5c-.5 0-.9.7-.9 1.5s.4 1.5.9 1.5.9-.7.9-1.5-.4-1.5-.9-1.5Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="角材">
+  <!-- 斜めに置いた一本の角材 -->
+  <path d="M5.1 8.2 15.8 3.8l4.1 2.1v10.2l-10.7 4.1-4.1-2.1Z" fill="#d8b58a"/>
+  <!-- 上面 -->
+  <path d="m5.1 8.2 10.7-4.4 4.1 2.1-10.7 4.4Z" fill="#ead2b2"/>
+  <!-- 側面 -->
+  <path d="m9.2 10.3 10.7-4.4v10.2L9.2 20.2Z" fill="#bd9368"/>
+  <!-- 手前の木口 -->
+  <path d="m5.1 8.2 4.1 2.1v9.9l-4.1-2.1Z" fill="#e0c29e"/>
+  <!-- 木目 -->
+  <path d="m6.2 9.1 1.8.9v7.1l-1.8-.9Z" stroke="#a77d55" stroke-width=".8"/>
+  <path d="m11 8.2 7.4-3.1M11 11.1l7.4-3.1M11 14l7.4-3.1" stroke="#8e6949" stroke-width=".75" opacity=".8"/>
 </svg>
