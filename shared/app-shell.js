@@ -36,7 +36,7 @@ function ensureCurrentShellStyles() {
   const link = document.createElement("link");
   link.id = "app-shell-current-styles";
   link.rel = "stylesheet";
-  link.href = new URL("./app-shell.css?v=20261219-7", import.meta.url).href;
+  link.href = new URL("./app-shell.css?v=20261219-8", import.meta.url).href;
   document.head.append(link);
 }
 
@@ -55,7 +55,7 @@ function createBottomNav(links, active) {
     const iconFile = NAV_ICON_FILES[iconKey];
     if (iconFile) {
       const iconUrl = new URL(iconFile, NAV_ICON_BASE);
-      if (iconKey === "wood") iconUrl.searchParams.set("v", "20261219-5");
+      if (iconKey === "wood") iconUrl.searchParams.set("v", "20261219-6");
       icon.src = iconUrl.href;
     }
     const label = document.createElement("span");
