@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="./shared/app-shell.css?v=20261219-1">
+<link rel="stylesheet" href="./shared/app-shell.css?v=20261219-2">
 <title>通知一覧 - 生徒用</title>
 <style>
   * { box-sizing: border-box; }
@@ -50,13 +50,11 @@
     h2 { font-size:1.25rem; }
     .button, a.button { width:100%; box-sizing:border-box; }
   }
-
-  body.notification-page:is(.app-shell-pending,.app-shell-ready) { padding-bottom:calc(68px + env(safe-area-inset-bottom)) !important; }
 </style>
 <meta name="robots" content="noindex, nofollow">
 </head>
 
-<body class="app-shell-pending notification-page">
+<body class="app-shell-pending">
 <div class="container">
   <h2 id="userName">通知一覧</h2>
   <p id="statusMessage">読み込み中...</p>
@@ -74,7 +72,7 @@
   import {collection,query,where,getDocs,getDocsFromCache} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
   import {db,persistenceReady} from "./shared/firebase.js";
   import {requireUser} from "./shared/auth.js";
-  import {mountAppShell} from "./shared/app-shell.js?v=20261219-1";
+  import {mountAppShell} from "./shared/app-shell.js?v=20261219-4";
 
   const $=id=>document.getElementById(id);
   let signedInUid=null;
