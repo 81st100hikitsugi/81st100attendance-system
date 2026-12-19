@@ -50,6 +50,9 @@
     h2 { font-size:1.25rem; }
     .button, a.button { width:100%; box-sizing:border-box; }
   }
+
+/* Keep the shared bottom navigation spacing even when this page sets body padding. */
+body.app-shell-pending,body.app-shell-ready{padding-bottom:calc(82px + env(safe-area-inset-bottom)) !important;}
 </style>
 <meta name="robots" content="noindex, nofollow">
 </head>
