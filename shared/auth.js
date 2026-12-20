@@ -1,7 +1,7 @@
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { auth, db, persistenceReady } from "./firebase.js";
-import { mountAppShell } from "./app-shell.js?v=20261220-13";
+import { mountAppShell } from "./app-shell.js?v=20261220-14";
 
 export async function getUserProfile(user) {
   if (!user) return null;
